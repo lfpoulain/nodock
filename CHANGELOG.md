@@ -2,6 +2,13 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
+## [1.1.1] — 2026-10-21
+
+- Les apps déployées par une version antérieure à 1.1 ne sont plus affichées « jamais
+  déployé » : au démarrage, NoDock reconstitue leur état déployé à partir de ce qui tourne
+  (code de `current/` et son commit, variables du `.env` d'exécution, configuration, date du
+  dernier deploy).
+
 ## [1.1.0] — 2026-10-21
 
 Refonte de l'usage autour d'un modèle unique, audit complet et stabilisation.

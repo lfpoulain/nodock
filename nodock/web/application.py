@@ -14,7 +14,7 @@ from nodock.config import Settings, get_settings
 from nodock.database import create_engine, create_session_factory, init_db
 from nodock.security import bootstrap_admin
 from nodock.services.app_processes import collect_resume_candidates, resume_desired_apps
-from nodock.services.config_state import reconcile_app_configs
+from nodock.services.config_state import adopt_legacy_deployments, reconcile_app_configs
 from nodock.services.deploy import DeployService
 from nodock.services.deploy_plan import DeployPlanService
 from nodock.services.jobs import JobRunner
@@ -56,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with session_factory() as db:
                 await bootstrap_admin(instance_settings, db)
                 await reconcile_app_configs(instance_settings, db)
+                await adopt_legacy_deployments(instance_settings, db)
                 for scan in (scan_python_versions, scan_node_versions):
                     try:
                         await scan(instance_settings, db)
