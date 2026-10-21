@@ -1,0 +1,71 @@
+{#- Shared UI macros. Import with: {% from "_macros.html" import status_badge, chip with context %}.
+    Labels come from nodock/web/labels.py through the `ui_labels` global (French, no accents). -#}
+
+{% macro status_badge(status, attrs='', next_run=none) -%}
+<span class="badge badge-{{ status }}" {{ attrs | safe }}>{% if status in ui_labels.status_dots %}<span class="badge-dot"></span>{% endif %}{{ status_label(status, next_run) }}</span>
+{%- endmacro %}
+
+{% macro job_badge(status, attrs='') -%}
+{%- set label = ui_labels.job.get(status, status or 'inconnu') -%}
+<span class="badge badge-{{ status }}" {{ attrs | safe }}>{% if status in ui_labels.job_dots %}<span class="badge-dot"></span>{% endif %}{{ label }}</span>
+{%- endmacro %}
+
+{% macro deploy_result(status, rolled_back=false) -%}
+{%- if status == 'success' -%}
+<span class="badge badge-success">{{ ui_labels.deploy_result.success }}</span>
+{%- elif status == 'failed' -%}
+<span class="badge badge-failed">{{ ui_labels.deploy_result.failed }}{% if rolled_back %}{{ ui_labels.rolled_back_suffix }}{% endif %}</span>
+{%- else -%}
+<span class="badge badge-running"><span class="badge-dot"></span>{{ ui_labels.deploy_result.running }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro chip(kind, text, title='') -%}
+<span class="chip chip-{{ kind }}"{% if title %} title="{{ title }}"{% endif %}>{{ text }}</span>
+{%- endmacro %}
+
+{% macro scope_chip(scope) -%}
+{%- set kind = 'ok' if scope == 'now' else 'pending' -%}
+<span class="chip chip-{{ kind }}">{{ ui_labels.scope.get(scope, scope) }}</span>
+{%- endmacro %}
+
+{% macro change_chip(state) -%}
+{%- set info = change_chip_info(state) -%}
+<span class="chip chip-{{ info[1] }}">{{ info[0] }}</span>
+{%- endmacro %}
+
+{% macro masked(value) -%}
+{%- if value -%}
+<span class="secret-value" data-value="{{ value }}">********</span> <button class="btn btn-ghost btn-sm" type="button" data-reveal>Afficher</button>
+{%- else -%}
+<span class="chip chip-pending">vide - a remplir</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro when(dt) -%}
+{%- if dt -%}
+<time datetime="{{ dt | isotime }}" title="{{ dt | localtime('full') }}">{{ dt | localtime }}</time>
+{%- else -%}
+<span class="muted">-</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro commit(hash, subject='') -%}
+{%- if hash -%}
+<code class="mono" title="{{ hash }}">{{ hash[:7] }}</code>{% if subject %} <span class="muted">{{ subject[:60] }}{% if subject | length > 60 %}...{% endif %}</span>{% endif %}
+{%- else -%}
+<span class="muted">-</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro trigger_label(trigger) -%}
+{{ ui_labels.trigger.get(trigger, trigger or '-') }}
+{%- endmacro %}
+
+{% macro snapshot_trigger(trigger) -%}
+{{ ui_labels.snapshot_trigger.get(trigger, trigger or '-') }}
+{%- endmacro %}
+
+{% macro crumb_sep() -%}
+<svg class="sep" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+{%- endmacro %}

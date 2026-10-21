@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% block title %}Parametres - NoDock{% endblock %}
+{% block crumbs %}<span class="here">Parametres</span>{% endblock %}
+{% block content %}
+<div class="page-wide">
+  <div class="page-head">
+    <div>
+      <h1>Parametres</h1>
+      <p>Configuration de cette instance NoDock.</p>
+    </div>
+  </div>
+
+  {% if global_env_message %}
+    <div class="form-success" style="margin-bottom:16px">{{ global_env_message }}</div>
+  {% endif %}
+  {% if global_env_error %}
+    <div class="form-error" style="margin-bottom:16px">{{ global_env_error }}</div>
+  {% endif %}
+  {% if instance_message %}
+    <div class="form-success" style="margin-bottom:16px">{{ instance_message }}</div>
+  {% endif %}
+  {% if default_admin_password %}
+    <div class="form-warn" style="margin-bottom:16px">Le mot de passe administrateur par defaut (admin) est toujours actif. Change-le ci-dessous.</div>
+  {% endif %}
+  {% if instance_error %}
+    <div class="form-error" style="margin-bottom:16px">{{ instance_error }}</div>
+  {% endif %}
+
+  <form class="card settings-form" method="post" action="/settings/instance" style="margin-bottom:18px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="card-h" style="flex-wrap:wrap">
+      <h3>Ouverture des apps</h3>
+      <span class="sub">DNS local ou reverse proxy</span>
+    </div>
+    <div class="card-b form-section">
+      <div class="field">
+        <label class="field-label" for="app-url-template">Adresse d'ouverture</label>
+        <input class="input mono" id="app-url-template" name="app_url_template" value="{{ instance_config.app_url_template }}" placeholder="https://{subdomain}.example.com">
+        <span class="field-hint">Placeholders : <code class="code-inline">{subdomain}</code> ou <code class="code-inline">{name}</code> pour l'alias de l'app, <code class="code-inline">{app_name}</code> pour son nom technique, <code class="code-inline">{port}</code> et <code class="code-inline">{host}</code>. Vide = lien direct. Le DNS et le reverse proxy doivent deja etre configures.</span>
+      </div>
+      <div class="field">
+        <label class="field-label" for="app-host">IP ou hote du serveur pour l'acces direct</label>
+        <input class="input mono" id="app-host" name="app_host" value="{{ instance_config.app_host }}" placeholder="192.168.1.10">
+        <span class="field-hint">Les liens IP:port restent disponibles pour chaque app. Vide = hote utilise pour ouvrir NoDock. IPv4 et IPv6 acceptes.</span>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end">
+        <button class="btn btn-primary" type="submit">Sauvegarder</button>
+      </div>
+    </div>
+  </form>
+
+  <form class="card settings-form" method="post" action="/settings/password" id="admin-password" style="margin-bottom:18px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="card-h" style="flex-wrap:wrap">
+      <h3>Compte administrateur</h3>
+      <span class="sub">{{ session.username }}</span>
+    </div>
+    <div class="card-b form-section">
+      {% if password_message %}
+        <div class="form-success">{{ password_message }}</div>
+      {% endif %}
+      {% if password_error %}
+        <div class="form-error">{{ password_error }}</div>
+      {% endif %}
+      <div class="field">
+        <label class="field-label" for="current-password">Mot de passe actuel</label>
+        <input class="input" id="current-password" name="current_password" type="password" autocomplete="current-password" required>
+      </div>
+      <div class="form-row-2">
+        <div class="field">
+          <label class="field-label" for="new-password">Nouveau mot de passe</label>
+          <input class="input" id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="{{ password_min_length }}" required>
+        </div>
+        <div class="field">
+          <label class="field-label" for="new-password-confirm">Confirmer le nouveau mot de passe</label>
+          <input class="input" id="new-password-confirm" name="new_password_confirm" type="password" autocomplete="new-password" minlength="{{ password_min_length }}" required>
+        </div>
+      </div>
+      <span class="field-hint">Au moins {{ password_min_length }} caracteres. <code class="code-inline">NODOCK_ADMIN_PASSWORD</code> ne sert qu'au tout premier demarrage : le modifier ensuite dans nodock.env n'a aucun effet, change le mot de passe ici.</span>
+      <div class="btn-row" style="justify-content:flex-end">
+        <button class="btn btn-primary" type="submit">Changer le mot de passe</button>
+      </div>
+    </div>
+  </form>
+
+  <form class="card" method="post" action="/settings/global-env" id="global-env-form" style="margin-bottom:18px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="card-h" style="flex-wrap:wrap">
+      <h3>Variables partagees reutilisables</h3>
+      <span class="sub">{{ global_env_count }} reference(s)</span>
+      <div class="spacer"></div>
+      <button class="btn btn-sm" type="button" id="add-global-env-row">Ajouter</button>
+    </div>
+    <div class="card-b env-editor-help">
+      <div class="muted config-help-text">
+        Copiees dans une app quand tu les inseres ; une modification ici ne change pas les apps.
+      </div>
+    </div>
+    <div class="tbl-wrap env-editor-wrap">
+      <table class="tbl env-editor-table">
+        <thead>
+          <tr>
+            <th style="width:32%">Nom</th>
+            <th>Valeur</th>
+            <th style="width:44px"></th>
+          </tr>
+        </thead>
+        <tbody id="global-env-rows">
+          {% if global_env_rows %}
+            {% for row in global_env_rows %}
+              <tr class="global-env-row">
+                <td><input class="input mono" name="global_key" value="{{ row.key }}" placeholder="API_BASE_URL" autocomplete="off"></td>
+                <td><input class="input mono" name="global_value" value="{{ row.value }}" placeholder="value" autocomplete="off"></td>
+                <td class="text-right">
+                  <button class="btn btn-ghost btn-icon global-env-remove-row" type="button" aria-label="Supprimer la ligne">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                  </button>
+                </td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr class="global-env-row">
+              <td><input class="input mono" name="global_key" placeholder="API_BASE_URL" autocomplete="off"></td>
+              <td><input class="input mono" name="global_value" placeholder="value" autocomplete="off"></td>
+              <td class="text-right">
+                <button class="btn btn-ghost btn-icon global-env-remove-row" type="button" aria-label="Supprimer la ligne">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card-b" style="border-top:1px solid var(--border);display:flex;justify-content:flex-end">
+      <button class="btn btn-primary" type="submit">Sauvegarder</button>
+    </div>
+  </form>
+
+  <div class="grid-2" style="margin-bottom:18px">
+    <div class="card">
+      <div class="card-h">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        <h3>Versions Python et Node</h3>
+      </div>
+      <div class="card-b">
+        <div class="kv" style="margin-bottom:14px">
+          <div class="k">Versions detectees</div>
+          <div class="v mono">{{ runtime_versions | length }}</div>
+          <div class="k">Binaires NoDock</div>
+          <div class="v mono">{{ nodock_runtime_count }}</div>
+          <div class="k">Defaut</div>
+          <div class="v mono">{{ default_runtime.version if default_runtime else 'aucun' }}</div>
+          <div class="k">Versions Node</div><div class="v mono">{{ node_runtime_count }}</div>
+          <div class="k">Defaut Node</div><div class="v mono">{{ default_node_runtime.version if default_node_runtime else 'aucun' }}</div>
+        </div>
+        <div class="row" style="justify-content:space-between;gap:10px;align-items:center">
+          <p class="muted" style="font-size:13px;margin:0">Versions installees et version par defaut.</p>
+          <a class="btn btn-primary btn-sm" href="/settings/runtimes">Ouvrir</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <h3>Securite</h3>
+      </div>
+      <div class="card-b">
+        <div class="kv">
+          <div class="k">Cookies securises</div>
+          <div class="v mono">{{ 'true' if settings.secure_cookies else 'false' }}</div>
+          <div class="k">Variable</div>
+          <div class="v"><code class="code-inline">NODOCK_SECURE_COOKIES</code></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h" style="flex-wrap:wrap">
+      <h3>Chemins de l'instance</h3>
+      <div class="spacer"></div>
+      <a class="btn btn-sm" href="/settings/logs">Journal NoDock</a>
+    </div>
+    <div class="card-b">
+      <div class="kv">
+        <div class="k">NODOCK_HOME</div>
+        <div class="v mono">{{ settings.home }}</div>
+        <div class="k">Ecoute</div>
+        <div class="v mono">{{ settings.bind_host }}:{{ settings.bind_port }}</div>
+        <div class="k">Plage de ports</div>
+        <div class="v mono">{{ settings.port_min }}-{{ settings.port_max }}</div>
+        <div class="k">Ouverture apps</div>
+        <div class="v mono">{{ instance_config.app_url_template or 'http://{host}:{port}' }}</div>
+        <div class="k">Binaire PM2</div>
+        <div class="v mono">{{ settings.pm2_binary }}</div>
+        <div class="k">Base SQLite</div>
+        <div class="v mono">{{ settings.db_path }}</div>
+        <div class="k">Journal NoDock</div>
+        <div class="v mono">{{ settings.logs_dir }}</div>
+      </div>
+    </div>
+  </div>
+
+  <template id="global-env-row-template">
+    <tr class="global-env-row">
+      <td><input class="input mono" name="global_key" placeholder="API_BASE_URL" autocomplete="off"></td>
+      <td><input class="input mono" name="global_value" placeholder="value" autocomplete="off"></td>
+      <td class="text-right">
+        <button class="btn btn-ghost btn-icon global-env-remove-row" type="button" aria-label="Supprimer la ligne">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </td>
+    </tr>
+  </template>
+</div>
+<script>
+  const globalRows = document.getElementById('global-env-rows');
+  const globalTemplate = document.getElementById('global-env-row-template');
+  const addGlobalRow = document.getElementById('add-global-env-row');
+
+  function bindGlobalRow(row) {
+    row.querySelector('.global-env-remove-row').addEventListener('click', () => {
+      row.remove();
+      if (!globalRows.querySelector('.global-env-row')) addGlobalEnvRow();
+    });
+  }
+
+  function addGlobalEnvRow() {
+    const row = globalTemplate.content.firstElementChild.cloneNode(true);
+    globalRows.appendChild(row);
+    bindGlobalRow(row);
+    row.querySelector('input[name="global_key"]').focus();
+  }
+
+  globalRows.querySelectorAll('.global-env-row').forEach(bindGlobalRow);
+  addGlobalRow.addEventListener('click', addGlobalEnvRow);
+</script>
+{% endblock %}

@@ -1,0 +1,115 @@
+{#- Sauvegardes tab (U4). Reads `app`, `state`, `csrf_token` and `tab_backups` (see LifecycleRoutes._backups_tab_context). -#}
+{% from "_macros.html" import chip, commit, snapshot_trigger, when %}
+{% set tb = tab_backups %}
+  <section class="tab-panel" id="panel-backups">
+    <div class="grid-2">
+      <form class="card" method="post" action="/apps/{{ app.name }}/snapshots" data-dirty-guard>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="card-h"><h3>Creer une sauvegarde</h3></div>
+        <div class="card-b form-section">
+          <div class="field">
+            <label class="field-label" for="snapshot-name">Nom</label>
+            <input class="input mono" id="snapshot-name" name="snapshot_name" placeholder="avant-migration">
+            <span class="field-hint">Vide = date et heure.</span>
+          </div>
+          <div class="field">
+            <label class="field-label" for="snapshot-description">Description</label>
+            <textarea class="textarea" id="snapshot-description" name="description" rows="3" placeholder="Pourquoi cette sauvegarde ?"></textarea>
+          </div>
+          <div class="field">
+            <div class="field-label">Contenu</div>
+            <div class="snapshot-principle">
+              <ul>
+                <li>le code deploye ({% if tb.deployed_commit %}commit <code class="code-inline">{{ tb.deployed_commit[:7] }}</code>, {% endif %}sans .git, venv ni node_modules)</li>
+                <li>la configuration et les variables deployees</li>
+                <li>les donnees conservees (data/, {{ tb.data_bytes | filesize }})</li>
+                {% if tb.is_python %}<li>la liste des paquets Python (pip freeze)</li>{% endif %}
+              </ul>
+            </div>
+          </div>
+          {% if tb.is_python %}
+            <div class="field">
+              <label class="snapshot-option snapshot-option-highlight">
+                <input type="checkbox" name="include_venv" value="1" {% if tb.include_venv %}checked{% endif %}>
+                <span>
+                  <strong>Inclure l'environnement Python complet (venv)</strong>
+                  <small>Restauration sans reinstallation, mais ZIP plus lourd et lie a ce serveur.</small>
+                </span>
+              </label>
+            </div>
+          {% endif %}
+          <div class="form-warn">
+            L'app est arretee pendant la creation (quelques secondes, plus si data/ est gros). Le ZIP contient tes variables et tes donnees : ne le partage pas.
+          </div>
+          <div>
+            <button class="btn btn-primary" type="submit" {% if not tb.can_create %}disabled{% endif %}>Creer la sauvegarde</button>
+            {% if not tb.can_create %}<span class="field-hint" style="margin-left:8px">Disponible apres le premier deploy.</span>{% endif %}
+          </div>
+        </div>
+      </form>
+
+      <div class="card">
+        <div class="card-h">
+          <h3>Sauvegardes</h3>
+          <span class="sub">{{ tb.snapshots | length }}{% if tb.snapshots %} - {{ tb.total_bytes | filesize }} au total{% endif %}</span>
+        </div>
+        <div class="snapshot-help">
+          Une sauvegarde est creee automatiquement avant chaque deploy (les {{ tb.retention }} dernieres sont gardees). Les sauvegardes epinglees ne sont jamais supprimees automatiquement.
+        </div>
+        {% if tb.snapshots %}
+        <div class="snapshot-list">
+          {% for snapshot in tb.snapshots %}
+          <div class="snapshot-row">
+            <div class="snapshot-main">
+              <div class="app-name snapshot-name">{{ snapshot.name }}</div>
+              {% if snapshot.description and snapshot.description != snapshot.name %}<div class="app-sub">{{ snapshot.description }}</div>{% endif %}
+              <div class="snapshot-details">
+                <div class="snapshot-badges">
+                  {% if snapshot.pinned %}<span class="badge badge-success">epinglee</span>{% endif %}
+                  <span class="badge badge-stopped">{{ snapshot_trigger(snapshot.trigger or 'manual') }}</span>
+                  {% if snapshot.runtime_type %}
+                    <span class="rt-pill rt-{{ snapshot.runtime_type }}">{{ snapshot.runtime_type }}{% if snapshot.runtime_version %} {{ snapshot.runtime_version }}{% endif %}</span>
+                  {% endif %}
+                  {% if snapshot.commit_hash %}
+                    {{ commit(snapshot.commit_hash) }}
+                    {% if snapshot.commit_hash == tb.deployed_commit %}{{ chip('ok', 'version deployee') }}{% endif %}
+                  {% endif %}
+                </div>
+                <div class="snapshot-meta">
+                  <span class="snapshot-meta-item"><span class="snapshot-meta-label">Taille</span>{% if snapshot.size_bytes %}{{ snapshot.size_bytes | filesize }}{% else %}-{% endif %}</span>
+                  <span class="snapshot-meta-item"><span class="snapshot-meta-label">Date</span>{{ when(snapshot.created_at) }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="snapshot-actions">
+              <form method="post" action="/apps/{{ app.name }}/snapshots/{{ snapshot.id }}/restore"
+                    data-confirm="Restaurer {{ snapshot.name }} ({{ snapshot.created_at | localtime }}) ? Le code, la configuration, les variables et les donnees conservees (data/) seront remplaces par ceux de la sauvegarde. Tes modifications en attente seront mises de cote dans .nodock/pre-restore/. Une sauvegarde de l'etat actuel est creee avant.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn btn-sm btn-primary" type="submit">Restaurer</button>
+              </form>
+              <form method="post" action="/apps/{{ app.name }}/snapshots/{{ snapshot.id }}/pin">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="pinned" value="{% if snapshot.pinned %}0{% else %}1{% endif %}">
+                <button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="{% if snapshot.pinned %}Desepingler{% else %}Epingler{% endif %} {{ snapshot.name }}" title="{% if snapshot.pinned %}Desepingler{% else %}Epingler{% endif %}">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M5 17h14"/><path d="M17 3l4 4-4 4v3H7v-3L3 7l4-4z"/></svg>
+                </button>
+              </form>
+              <a class="btn btn-sm btn-ghost btn-icon" href="/apps/{{ app.name }}/snapshots/{{ snapshot.id }}/download" aria-label="Telecharger {{ snapshot.name }}" title="Telecharger">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+              </a>
+              <form method="post" action="/apps/{{ app.name }}/snapshots/{{ snapshot.id }}/delete" data-confirm="Supprimer definitivement la sauvegarde {{ snapshot.name }} ?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn btn-sm btn-danger btn-icon" type="submit" aria-label="Supprimer {{ snapshot.name }}" title="Supprimer">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                </button>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="card-b" style="color:var(--text-3);text-align:center">Aucune sauvegarde pour cette app. Une sauvegarde sera creee automatiquement avant le prochain deploy.</div>
+        {% endif %}
+      </div>
+    </div>
+  </section>

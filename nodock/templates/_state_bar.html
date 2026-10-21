@@ -1,0 +1,23 @@
+{#- One-row recap of the deployed version and of the pending changes. Input: `state` (helpers.app_state) and `app`. -#}
+{% from "_macros.html" import chip, commit, when %}
+{% set pending = state.pending %}
+<div class="card-flat state-bar" style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:16px">
+  <div>
+    {% if state.deployed %}
+      Deploye : {{ commit(state.deployed.commit_hash, state.deployed.commit_subject or '') }} - {{ when(state.deployed.deployed_at) }}
+    {% else %}
+      Jamais deploye
+    {% endif %}
+  </div>
+  <div>
+    {% if state.is_draft %}
+      Prochain deploy : premier deploy a faire
+      <a href="/apps/{{ app.name }}/deploy">Deployer</a>
+    {% elif pending.has_changes %}
+      {{ chip('pending', pending.pending_count ~ (' modification en attente' if pending.pending_count == 1 else ' modifications en attente')) }}
+      <a href="/apps/{{ app.name }}/deploy">Voir le recap</a>
+    {% else %}
+      Prochain deploy : {{ chip('ok', 'identique au deploye') }}
+    {% endif %}
+  </div>
+</div>

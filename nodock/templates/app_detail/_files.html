@@ -1,0 +1,236 @@
+{#- Fichiers tab (U4). Reads `app`, `state`, `csrf_token` and `tab_files` (see FileRoutes._files_tab_context). -#}
+{% from "_macros.html" import chip, scope_chip %}
+{% set tf = tab_files %}
+{% set viewer = tf.file_viewer %}
+{% macro keep_confirm(path) -%}{{ path }} sera deplace dans data/ et garde entre les deploys. L'app est arretee quelques secondes pendant l'operation.{%- endmacro %}
+{% macro keep_form(path, kind, label, small=true) -%}
+<form method="post" action="/apps/{{ app.name }}/files/storage-paths" data-confirm="{{ keep_confirm(path) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="path" value="{{ path }}">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <button class="btn {% if small %}btn-sm{% endif %}" type="submit">{{ label }}</button>
+</form>
+{%- endmacro %}
+  <section class="tab-panel" id="panel-files">
+    {% if tf.files_message %}
+      <div class="form-success" style="margin-bottom:16px">
+        {{ tf.files_message }}
+        {% if tf.saved_file and tf.can_restart %}
+          <form method="post" action="/apps/{{ app.name }}/restart" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-sm" type="submit">Redemarrer</button>
+          </form>
+        {% endif %}
+      </div>
+    {% endif %}
+    {% if tf.files_info %}
+      <div class="form-info" style="margin-bottom:16px" role="status">{{ tf.files_info }}{% if tf.files_job_id %} <a href="/jobs/{{ tf.files_job_id }}">Voir la tache</a>{% endif %}</div>
+    {% endif %}
+    {% if tf.files_error %}
+      <div class="form-error" style="margin-bottom:16px">{{ tf.files_error }}</div>
+    {% endif %}
+
+    <div style="margin-bottom:14px">
+      <div class="seg-links" role="tablist" aria-label="Dossier explore">
+        {% for link in tf.root_links %}
+          <a href="{{ link.href }}" class="{% if link.active %}active{% endif %}" {% if link.active %}aria-current="page"{% endif %}>{{ link.label }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    {% if tf.root == 'data' %}
+      <div class="form-info" style="margin-bottom:16px">Ces fichiers survivent aux deploys. L'app y accede via les fichiers conserves ou via NODOCK_APP_DATA.</div>
+    {% elif tf.deployed_commit %}
+      <div class="form-warn" style="margin-bottom:16px">Ce code vient du depot Git (commit {{ tf.deployed_commit[:7] }}). Toute modification ici est temporaire : elle sera remplacee au prochain deploy. Pour garder un fichier entre les deploys, utilise Conserver.</div>
+    {% endif %}
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-h" style="flex-wrap:wrap">
+          <h3>Explorateur</h3>
+          <span class="sub mono">{{ tf.file_browser.current_label }}</span>
+        </div>
+        <div class="card-b">
+          {% if tf.file_browser.ready %}
+            <div class="file-breadcrumb">
+              {% for crumb in tf.file_browser.breadcrumbs %}
+                <a href="{{ crumb.href }}">{{ crumb.label }}</a>
+                {% if not loop.last %}<span>/</span>{% endif %}
+              {% endfor %}
+            </div>
+
+            {% if tf.file_browser.parent_path is not none %}
+              <a class="file-up" href="{{ tf.file_browser.parent_href }}">Remonter</a>
+            {% endif %}
+
+            {% if tf.file_browser.entries %}
+              <div class="file-list">
+                {% for entry in tf.file_browser.entries %}
+                  <div class="file-row">
+                    <div class="file-main">
+                      {% if entry.is_dir %}
+                        <a class="file-name" href="{{ entry.href }}">
+                          <span class="file-icon">dossier</span>{{ entry.name }}
+                        </a>
+                      {% elif entry.view_href %}
+                        <a class="file-name {% if entry.is_viewed %}active{% endif %}" href="{{ entry.view_href }}">
+                          <span class="file-icon">fichier</span>{{ entry.name }}
+                        </a>
+                      {% else %}
+                        <span class="file-name">
+                          <span class="file-icon">fichier</span>{{ entry.name }}
+                        </span>
+                      {% endif %}
+                      <div class="file-meta mono">
+                        {{ entry.path }}{% if entry.is_file and entry.size %} - {{ entry.size | filesize }}{% endif %}
+                        {% if tf.root == 'code' and entry.is_symlink and not entry.storage %} - lien ignore{% endif %}
+                        {% if entry.storage_child and tf.root == 'code' %} - via data/{% endif %}
+                      </div>
+                    </div>
+                    <div class="file-actions">
+                      {% if tf.root == 'data' %}
+                        {% if entry.linked_to %}
+                          {{ chip('ok', 'lie a ' ~ entry.linked_to) }}
+                        {% else %}
+                          {{ chip('muted', 'non lie (copie gardee)') }}
+                        {% endif %}
+                      {% elif entry.kept == 'linked' %}
+                        <span class="badge badge-success">conserve</span>
+                      {% elif entry.kept == 'pending' %}
+                        {{ chip('pending', 'au prochain deploy') }}
+                      {% elif entry.kept == '' and not entry.is_symlink and entry.kind not in ('generated-env', 'repo-config') %}
+                        {{ keep_form(entry.path, 'dir' if entry.is_dir else 'file', 'Conserver') }}
+                      {% endif %}
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+            {% elif tf.root == 'data' %}
+              <p class="muted" style="font-size:13px">data/ est vide. Les fichiers conserves et ce que l'app ecrit dans NODOCK_APP_DATA apparaitront ici.</p>
+            {% else %}
+              <p class="muted" style="font-size:13px">Dossier vide.</p>
+            {% endif %}
+          {% elif tf.root == 'data' %}
+            <p class="muted" style="font-size:13px">data/ est vide. Les fichiers conserves et ce que l'app ecrit dans NODOCK_APP_DATA apparaitront ici.</p>
+          {% else %}
+            <p class="muted" style="font-size:13px">Le code apparaitra ici apres le premier deploy.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="file-side-stack">
+        <div class="card">
+          <div class="card-h">
+            <div class="file-view-title">
+              <h3>{{ 'Modification' if viewer.edit_mode else 'Fichier' }}</h3>
+              {% if viewer.ready %}<span class="sub mono">{{ viewer.path }}</span>{% endif %}
+            </div>
+            {% if viewer.ready and not viewer.binary %}
+              <div class="file-view-actions">
+                {% if viewer.edit_mode %}
+                  <a class="btn btn-sm" href="{{ viewer.view_href }}">Annuler</a>
+                {% elif viewer.editable and not viewer.readonly %}
+                  <a class="btn btn-primary btn-sm" href="{{ viewer.edit_href }}">Modifier</a>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+          <div class="card-b">
+            {% if viewer.ready %}
+              {% if viewer.kind == 'generated-env' %}
+                <div class="form-info" style="margin-bottom:12px">.env genere par NoDock au deploy. Modifie les valeurs dans Variables. <a class="btn btn-sm" href="/apps/{{ app.name }}?tab=variables">Ouvrir Variables</a></div>
+              {% elif viewer.kind == 'repo-config' %}
+                <div class="form-info" style="margin-bottom:12px">nodock.yml du depot{% if tf.deployed_commit %} (commit {{ tf.deployed_commit[:7] }}){% endif %} : il n'est pas applique tel quel. <a class="btn btn-sm" href="/apps/{{ app.name }}?tab=config">Ouvrir Configuration</a></div>
+              {% elif viewer.kind == 'data' %}
+                <div class="form-info" style="margin-bottom:12px">Stocke dans data/ : garde entre les deploys. Lecture seule ici. S'il est lie, ouvre-le depuis Code deploye pour le modifier.</div>
+              {% elif viewer.kind == 'kept' %}
+                <div class="form-info" style="margin-bottom:12px">Stocke dans data/ : garde entre les deploys.</div>
+              {% elif viewer.kind == 'code' %}
+                <div class="form-warn" style="margin-bottom:12px">
+                  Modification temporaire : ce fichier vient du depot et sera remplace au prochain deploy.
+                  <div style="margin-top:8px">{{ keep_form(viewer.path, 'file', 'Conserver ce fichier') }}</div>
+                </div>
+              {% endif %}
+              {% if viewer.binary %}
+                <p class="muted" style="font-size:13px">Fichier binaire ou non UTF-8 : affichage impossible.</p>
+              {% elif viewer.edit_mode %}
+                <form class="file-editor" method="post" action="/apps/{{ app.name }}/files/edit" data-dirty-guard>
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="path" value="{{ viewer.path }}">
+                  <input type="hidden" name="root" value="{{ viewer.root }}">
+                  <textarea class="textarea mono" id="file-editor-content" name="content" rows="18" spellcheck="false">{{ viewer.content }}</textarea>
+                  <div class="file-editor-actions">
+                    <span class="field-hint">UTF-8, 200 Ko maximum.</span>
+                    <div class="btn-row">
+                      <a class="btn btn-sm" href="{{ viewer.view_href }}">Annuler</a>
+                      <button class="btn btn-primary btn-sm" type="submit">Enregistrer</button>
+                    </div>
+                  </div>
+                </form>
+              {% else %}
+                <div class="file-view-meta mono">{{ viewer.size }} octets{% if viewer.truncated %} - apercu tronque a 200 Ko{% endif %}</div>
+                <pre class="file-viewer"><code>{{ viewer.content }}</code></pre>
+                {% if viewer.truncated %}
+                  <p class="field-hint" style="margin-top:10px">Modification desactivee pour les apercus tronques.</p>
+                {% endif %}
+              {% endif %}
+            {% else %}
+              <p class="muted" style="font-size:13px">Choisis un fichier dans l'explorateur pour l'afficher ici.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h" style="flex-wrap:wrap">
+            <h3>Fichiers conserves</h3>
+            {{ scope_chip('now') }}
+            <span class="sub">{{ tf.kept_count }} chemin(s)</span>
+          </div>
+          <div class="card-b">
+            <p class="muted" style="font-size:13px;margin-bottom:14px">Un fichier conserve est stocke dans data/ et garde entre les deploys. Tout le reste du code est remplace par la version du depot a chaque deploy.</p>
+            {% if tf.kept_rows %}
+              <div class="storage-path-list">
+                {% for row in tf.kept_rows %}
+                  <div class="storage-path-row">
+                    <div>
+                      <div class="storage-path-name"><span class="file-icon">{{ 'dossier' if row.is_dir else 'fichier' }}</span> <span class="mono">{{ row.path }}</span>{% if row.size is not none %} <span class="muted">{{ row.size | filesize }}</span>{% endif %}</div>
+                      <div class="storage-path-source">
+                        {% if row.state == 'linked' %}{{ chip('ok', 'conserve') }}
+                        {% elif row.state == 'pending' %}{{ chip('pending', 'au prochain deploy') }}
+                        {% else %}{{ chip('muted', 'propose par le nodock.yml du depot') }}{% endif %}
+                      </div>
+                    </div>
+                    {% if row.state == 'proposed' %}
+                      {{ keep_form(row.path, row.kind, 'Conserver') }}
+                    {% else %}
+                      <form method="post" action="/apps/{{ app.name }}/files/storage-paths/remove"
+                            data-confirm="Retirer {{ row.path }} des fichiers conserves ? Son contenu est recopie dans le code deploye et une copie reste dans data/. Au prochain deploy, il sera remplace par la version du depot (ou supprime s'il n'y est pas).">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="path" value="{{ row.path }}">
+                        <button class="btn btn-sm" type="submit">Retirer</button>
+                      </form>
+                    {% endif %}
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="muted" style="font-size:13px">Aucun fichier conserve.</p>
+            {% endif %}
+            <form method="post" action="/apps/{{ app.name }}/files/storage-paths" style="margin-top:16px" data-keep-form
+                  data-confirm-template="__PATH__ sera deplace dans data/ et garde entre les deploys. L'app est arretee quelques secondes pendant l'operation.">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <label class="field-label" for="keep-path">Conserver un chemin</label>
+              <div class="row gap-2" style="flex-wrap:wrap">
+                <input class="input mono" id="keep-path" name="path" placeholder="db.sqlite3 ou uploads/" required style="flex:1;min-width:180px" autocomplete="off">
+                <select class="input" name="kind" aria-label="Type de chemin" style="width:auto">
+                  <option value="file">fichier</option>
+                  <option value="dir">dossier</option>
+                </select>
+                <button class="btn" type="submit">Conserver</button>
+              </div>
+              <span class="field-hint">Le chemin peut ne pas exister encore (ex. base SQLite creee au premier lancement).</span>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>

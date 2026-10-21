@@ -1,0 +1,141 @@
+# Changelog
+
+Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
+
+## [1.1.0] — 2026-10-21
+
+Refonte de l'usage autour d'un modèle unique, audit complet et stabilisation.
+
+### Nouveau modèle d'usage
+
+- Chaque app affiche quatre états côte à côte : **Dépôt Git**, **Prochain deploy**,
+  **Déployé** et **Données conservées** (voir [docs/CONCEPTS.md](docs/CONCEPTS.md)).
+- **Modifications en attente** : tout ce qui est enregistré mais pas encore déployé est
+  signalé (bandeau, badge sur Deployer, pastille sur les onglets). Enregistrer ne modifie
+  jamais l'app en marche ; Redémarrer relance la version déployée.
+- **Un seul bouton Deployer** et un **récap** avant chaque deploy : commit déployé et commit
+  cible avec la liste des nouveaux commits, écarts de configuration, clés de variables
+  modifiées (jamais les valeurs), outils, données conservées, vérifications.
+- **Nouvelle app en une page** : on colle l'URL, NoDock montre ce qu'il va lancer (langage,
+  commande, port, variables du `.env.example`) avec l'origine de chaque valeur, puis le récap.
+  Premier deploy en 3 clics.
+- Onglets **Aperçu / Configuration / Variables / Fichiers / Sauvegardes**. L'aperçu contient le
+  résultat du dernier deploy, l'historique des deploys et les dernières erreurs d'une app plantée.
+- Explorateur de fichiers à deux racines, **Code déployé** (modifications temporaires) et
+  **Données conservées** (`data/`). **Conserver** s'applique immédiatement, même pour un
+  fichier qui n'existe pas encore (base SQLite).
+- **Variables** masquées, avec leur état par rapport au déployé. `.env.example` n'est plus
+  qu'une source de suggestions : supprimer une variable la supprime vraiment.
+- Libellés français uniques, heures locales, statuts lisibles (en marche, plante, démarrage,
+  jamais déployé), affichage mobile vérifié.
+
+### Mode d'exécution des scripts
+
+- `start.mode` : `service` (par défaut), `once` pour un script qui se termine, `cron` avec
+  `start.cron` pour un script planifié. Un script qui finit proprement n'est plus pris pour
+  un crash. Le mode survit aux restaurations, aux reprises et aux retours arrière.
+
+### Outils aqua
+
+- Carte **Outils** visible dans Configuration : description, version figée, commandes fournies
+  et état (installé, au prochain deploy, sera retiré). Boutons Retirer, Version et **Tester**.
+- **Ajout guidé** : recherche dans le registre aqua, la dernière version est figée automatiquement.
+- **Suggestions d'après le code** (ffmpeg, jq, yq, rclone…) et changements d'outils dans le récap.
+- Les binaires du serveur sont marqués « non reproductible », avec **Remplacer par aqua**.
+
+### Fiabilité
+
+- **Retour arrière automatique** quand un deploy échoue : ancien code, venv, processus et état
+  déployé restaurés. L'app continue de tourner sur l'ancien commit.
+- **Reprise au démarrage d'un deploy interrompu** par un arrêt de NoDock.
+- **Relance des apps après un redémarrage** du serveur, selon l'état voulu de chaque app.
+  Une app arrêtée volontairement reste arrêtée.
+- PM2 tourne dans son propre service (`nodock-pm2`) : redémarrer NoDock n'arrête plus les apps.
+- **Installation automatique** du runtime Python ou Node recommandé au premier deploy.
+  Téléchargements vérifiés (SHA-256) et installés de façon atomique.
+- Un deploy ne réécrit plus la configuration préparée. Le port reste le même d'un deploy à l'autre.
+- Projets Python avec `pyproject.toml` seul : dépendances installées, ou erreur claire
+  pour uv/Poetry.
+- Les commandes de démarrage acceptent la syntaxe shell (`${PORT:-x}`, `&&`, redirections).
+- Un `nodock.yml` ou un état déployé corrompu n'empêche plus d'afficher les pages ni de redéployer.
+- Un seul lecteur `nodock.yml` (alias, versions lues comme texte, clés inconnues signalées).
+- Sauvegardes : copie de côté des modifications en attente avant une restauration, commit
+  enregistré dans chaque sauvegarde, anciennes sauvegardes toujours restaurables.
+
+### Sécurité
+
+- Les apps et leurs commandes ne reçoivent plus l'environnement de NoDock : mot de passe admin,
+  clés, `PYTHONPATH`…
+- URL et branches Git validées et passées après `--`.
+- **Changement du mot de passe admin** dans Paramètres. Les sessions ouvertes avec l'ancien
+  mot de passe sont invalidées.
+- Session expirée : retour à la connexion au lieu d'une erreur brute.
+
+### Corrections notables
+
+- Les jobs restaient bloqués jusqu'à 30 min quand PM2 démarrait son démon.
+- Les apps ne revenaient pas après un reboot : la lecture de l'état PM2 bloquait, puis
+  arrêtait la reprise.
+- Une app en boucle de redémarrage restait affichée « deploying » indéfiniment.
+- Conserver un dossier parent pouvait détruire les données d'un chemin enfant.
+- Les valeurs `.env` contenant des antislashs étaient altérées.
+- Les noms de processus PM2 supplémentaires pouvaient entrer en collision entre apps.
+- Les fichiers CSS et JS sont versionnés : pas d'interface périmée en cache après une mise à jour.
+- Au total, 90 défauts confirmés par un audit indépendant ont été traités.
+
+### Documentation
+
+- Documentation réécrite : README, concepts, guide d'utilisation, installation,
+  développement, référence `nodock.yml`, feuille de route.
+
+### Retiré
+
+- **Analyse IA** du dépôt (et la dépendance `openai`), pour garder NoDock simple.
+  Un ancien `config/ai.yml` est ignoré.
+- Spécification historique, audit interne et scripts de dev Windows.
+- Assistant de deploy en 4 pages, fenêtre « Mettre à jour Git », boutons Redéployer et
+  « Sans data », mode expert des variables, page des outils. Les anciennes URL redirigent.
+- Code mort et doublons : 109 nettoyages confirmés, parmi lesquels un seul lecteur de
+  configuration, des étapes communes au deploy et à la restauration, et l'ancien modèle `Secret`.
+
+### Mise à jour depuis 1.0.x
+
+- Sauvegarder `NODOCK_HOME` et la base, mettre à jour le dépôt, puis relancer
+  `scripts/install.sh` avec les mêmes paramètres (voir [docs/INSTALL.md](docs/INSTALL.md)).
+- L'installateur crée le service `nodock-pm2` et remplace une fois l'ancien démon PM2 :
+  les apps en marche redémarrent une fois.
+- La base passe automatiquement à la migration `0002`.
+- L'état voulu de chaque app est déduit de son dernier statut connu.
+
+Validation : 577 tests, smoke, e2e PM2 réels (Python, Node, Vite+API, statique), recette
+navigateur sur ordinateur et mobile, mise à jour d'une installation existante vérifiée.
+
+## [1.0.1] — 2026-10-12
+
+- Affichage du commit déployé et du commit distant (message, auteur, date) avant une mise à jour Git.
+- Aucune reconstruction quand le commit est identique ; commit vérifié figé entre le contrôle et le deploy.
+- Révision incluse dans les sauvegardes et restaurée avec le code.
+
+## [1.0.0] — 2026-10-05
+
+Première version livrable, installée en paquet sur serveur.
+
+- Runtimes Node officiels gérés (SHA-256), environnement npm et cache isolés par app.
+- Sous-domaine personnalisable par app, avec lien IP:port conservé.
+- Plan de deploy lié au commit Git cible, avec vérifications avant création du job.
+- Serveur statique protégé (fichiers cachés, `.env`, liens hors du dossier public).
+- Sauvegardes couvrant tout `data/`, réservation transactionnelle des ports, verrou partagé
+  entre jobs et éditions.
+- Migrations Alembic, dépendances verrouillées (`uv.lock`), CI Linux.
+
+## [0.x] — mai à juin 2026
+
+Construction du MVP :
+
+- FastAPI, Jinja, SQLite, connexion admin, CSRF.
+- Runtimes Python standalone, venv par app, PM2, logs.
+- Création d'app depuis Git, détection du runtime, variables et `.env.example`.
+- Configuration locale `nodock.yml`, fichiers et dossiers conservés, explorateur de fichiers.
+- Sauvegardes (snapshots) normales et copies complètes du venv, restauration.
+- Processus PM2 supplémentaires, outils aqua et binaires système.
+- Installateur systemd et premiers tests e2e Python, Node et statiques.

@@ -1,0 +1,37 @@
+{#- Zone danger: last card of the Configuration tab (included by _config.html). Needs `app`, `state`, csrf_token and `tab_config`. -#}
+{% set latest_snapshot = tab_config.latest_snapshot %}
+<div class="card card-danger" id="danger">
+  <div class="card-h">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+    <h3 style="color:#ffb1b1">Zone danger</h3>
+  </div>
+  <div class="card-b col gap-3">
+    {% if not state.is_draft %}
+    <div class="danger-box row" style="justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div style="max-width:560px">
+        <h4>Effacer les donnees conservees</h4>
+        <p class="muted" style="font-size:13px;margin-top:4px">Deploie a nouveau en vidant data/ (fichiers conserves compris). Une sauvegarde est creee juste avant.</p>
+      </div>
+      <a class="btn btn-danger" href="/apps/{{ app.name }}/deploy?reset_data=1">Deployer en effacant les donnees</a>
+    </div>
+    {% endif %}
+    <div>
+      <h4>Supprimer l'app</h4>
+      <p class="muted" style="font-size:13px;margin:4px 0 12px">Arrete l'app et supprime son dossier <code class="code-inline">apps/{{ app.name }}</code> (code, donnees conservees, variables, logs et sauvegardes) ainsi que son entree NoDock. Action irreversible.</p>
+      {% if latest_snapshot %}
+      <p style="font-size:13px;margin-bottom:12px"><a class="link" href="/apps/{{ app.name }}/snapshots/{{ latest_snapshot.id }}/download">Telecharger la derniere sauvegarde</a></p>
+      {% endif %}
+      <form class="row gap-3" method="post" action="/apps/{{ app.name }}/delete" id="delete-form" style="align-items:flex-end;flex-wrap:wrap">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field" style="flex:1;min-width:240px;max-width:360px">
+          <label class="field-label" for="confirm-name">Tape <code class="code-inline">{{ app.name }}</code> pour confirmer</label>
+          <input class="input mono" id="confirm-name" name="confirm_name" placeholder="{{ app.name }}" autocomplete="off" required>
+        </div>
+        <button class="btn btn-danger-solid" id="delete-btn" type="submit" disabled>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          Supprimer definitivement
+        </button>
+      </form>
+    </div>
+  </div>
+</div>

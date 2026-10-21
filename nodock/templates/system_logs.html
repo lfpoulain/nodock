@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import crumb_sep %}
+{% block title %}Journal NoDock - NoDock{% endblock %}
+{% block crumbs %}
+  <a href="/settings">Parametres</a>
+  {{ crumb_sep() }}
+  <span class="here">Journal NoDock</span>
+{% endblock %}
+{% block content %}
+<div class="page-wide">
+  <div class="page-head">
+    <div>
+      <h1>Journal NoDock</h1>
+      <p>Logs du serveur NoDock lui-meme (pas ceux de tes apps). Serveur <span class="mono">{{ process_name }}</span>.</p>
+    </div>
+  </div>
+
+  <div class="system-log-controls" style="justify-items:stretch;margin-bottom:12px">
+    <div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div class="seg-links" aria-label="Flux de logs">
+        <a href="/settings/logs?stream=stderr"{% if stream == 'stderr' %} class="active"{% endif %}>Erreurs (stderr)</a>
+        <a href="/settings/logs?stream=stdout"{% if stream == 'stdout' %} class="active"{% endif %}>Sortie (stdout)</a>
+        <a href="/settings/logs?stream=combined"{% if stream == 'combined' %} class="active"{% endif %}>Tout (stdout puis stderr)</a>
+      </div>
+      <div class="system-log-actions">
+        <button class="btn btn-sm" type="button" id="log-copy">Copier</button>
+        <button class="btn btn-sm" type="button" id="log-refresh-toggle" aria-pressed="false">Pause</button>
+        <button class="btn btn-sm" type="button" id="log-bottom">Aller en bas</button>
+        <a class="btn btn-sm" href="/settings">Retour</a>
+      </div>
+    </div>
+    <p class="muted" style="font-size:12.5px"><span id="log-lines">0 ligne</span> - ancien en haut, recent en bas.
+      {% if stream == 'combined' %}Le flux complet affiche d'abord stdout, puis stderr : l'ordre exact entre sortie et erreurs n'est pas reconstruit.{% endif %}</p>
+  </div>
+
+  {% if log_error %}
+    <div class="form-error" style="margin-bottom:16px">{{ log_error }}</div>
+  {% endif %}
+
+  <section class="system-log-viewer" aria-label="Journal NoDock">
+    <div class="system-log-output" id="log-output" role="log" aria-live="polite"></div>
+  </section>
+  <div id="log-page" data-raw-url="/settings/logs/raw?stream={{ stream }}" hidden></div>
+  <script type="application/json" id="log-initial">{{ (log_text or "Aucun log NoDock pour le moment.") | tojson }}</script>
+  <script src="/static/js/log-page.js?v={{ asset_version }}" defer></script>
+</div>
+{% endblock %}

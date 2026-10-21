@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "_macros.html" import crumb_sep, chip %}
+{% block title %}Versions Python et Node - NoDock{% endblock %}
+{% block crumbs %}<a href="/settings">Parametres</a>{{ crumb_sep() }}<span class="here">Versions Python et Node</span>{% endblock %}
+{% block content %}
+<div class="page-wide">
+  <div class="page-head"><div><h1>Versions Python et Node</h1><p>Les apps en Auto utilisent la version par defaut. Si aucune version n'est installee, le premier deploy installe automatiquement la version recommandee. Les sites statiques sont servis avec le Python par defaut.</p></div></div>
+  {% for kind, label, installed in [('python', 'Python', versions), ('node', 'Node', node_versions)] %}
+  <section class="card" style="margin-bottom:20px" data-runtime-group="{{ kind }}">
+    <div class="card-h">
+      <h3>{{ label }}</h3>
+    </div>
+    <div class="card-b">
+      <form method="post" action="/settings/runtimes/{{ kind }}/install">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="field">
+          <label class="field-label" for="{{ kind }}-version">Installer une version {{ label }}</label>
+          <div class="runtime-install-row">
+            <input class="input mono" id="{{ kind }}-version" name="version" list="{{ kind }}-available" placeholder="Version complete, ex. {{ '3.14.0' if kind == 'python' else '24.0.0' }}" required pattern="[0-9]+\.[0-9]+\.[0-9]+" autocomplete="off">
+            <datalist id="{{ kind }}-available"></datalist>
+            <button class="btn" type="button" data-load-versions>Rechercher</button>
+            <button class="btn btn-primary" type="submit">Installer</button>
+          </div>
+          <span class="field-hint" data-version-help>{% if kind == 'node' %}Distribution officielle nodejs.org avec npm et verification SHA-256.{% else %}Distribution python-build-standalone avec verification SHA-256.{% endif %} Recherche ou saisis une version complete.</span>
+        </div>
+      </form>
+      {% for job in install_jobs[kind] %}
+      <div class="form-info" style="margin-top:12px">Installation de {{ label }} {{ job.version }} en cours... <a class="btn btn-sm" href="/jobs/{{ job.id }}">Voir</a></div>
+      {% endfor %}
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>Version</th><th>Utilisee par</th><th></th></tr></thead>
+        <tbody>
+          {% for version in installed %}
+          {% set users = usage.get(kind ~ ':' ~ version.version, []) %}
+          {% set user_names = users | map(attribute='name') | join(', ') %}
+          <tr>
+            <td><span class="mono">{{ version.version }}</span>{% if version.is_default %}<span class="badge badge-success" style="margin-left:8px">par defaut</span>{% endif %}</td>
+            <td>
+              {% for user in users %}
+                <span style="white-space:nowrap"><a href="/apps/{{ user.name }}">{{ user.name }}</a>{% if user.auto %} <span class="muted">(auto)</span>{% endif %}{% if user.next and not user.now %} {{ chip('pending', 'au prochain deploy') }}{% endif %}</span>{% if not loop.last %}, {% endif %}
+              {% else %}<span class="muted">Aucune app</span>{% endfor %}
+            </td>
+            <td><div class="runtime-actions">
+              {% if not version.is_default %}
+              <form method="post" action="/settings/runtimes/{{ kind }}/{{ version.id }}/default">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm" type="submit">Definir par defaut</button>
+              </form>
+              {% endif %}
+              {% if version.source == 'nodock' %}
+              <form method="post" action="/settings/runtimes/{{ kind }}/{{ version.id }}/delete" data-confirm="Supprimer {{ label }} {{ version.version }} ?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-danger" type="submit"{% if users %} disabled title="Utilisee par : {{ user_names }}"{% endif %}>Supprimer</button>
+              </form>
+              {% endif %}
+            </div></td>
+          </tr>
+          {% else %}<tr><td colspan="3" style="padding:28px;text-align:center;color:var(--text-3)">Aucune version {{ label }} installee. Le premier deploy en installera une automatiquement.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <details class="np-details">
+      <summary>Details techniques</summary>
+      <div class="card-b">
+        <table class="tbl">
+          <thead><tr><th>Version</th><th>Source</th><th>Binaire</th></tr></thead>
+          <tbody>
+            {% for version in installed %}
+            <tr><td class="mono">{{ version.version }}</td><td class="muted">{{ version.source }}</td><td class="mono muted" style="font-size:11.5px;overflow-wrap:anywhere">{{ version.binary_path }}</td></tr>
+            {% else %}<tr><td colspan="3" class="muted">-</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        <form method="post" action="/settings/runtimes/{{ kind }}/scan" style="margin-top:12px">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-sm" type="submit">Relire le dossier des versions</button>
+        </form>
+      </div>
+    </details>
+  </section>
+  {% endfor %}
+  {% if jobs %}<section><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2>Taches liees aux versions</h2><a class="btn btn-ghost btn-sm" href="/jobs">Tout voir</a></div>{% include "jobs_table.html" %}</section>{% endif %}
+</div>
+<script>
+  for (const group of document.querySelectorAll('[data-runtime-group]')) {
+    const kind = group.dataset.runtimeGroup;
+    const button = group.querySelector('[data-load-versions]');
+    const help = group.querySelector('[data-version-help]');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      help.textContent = 'Recherche des versions disponibles...';
+      try {
+        const response = await fetch(`/api/v1/runtimes/${kind}/available`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || 'Chargement impossible.');
+        const list = group.querySelector('datalist');
+        list.replaceChildren();
+        for (const version of data.versions || []) {
+          const option = document.createElement('option');
+          option.value = version;
+          list.append(option);
+        }
+        help.textContent = data.versions?.length ? `${data.versions.length} versions disponibles. Choisis dans la liste ou saisis une version complete.` : 'Aucune nouvelle version trouvee. Tu peux saisir une version complete.';
+        group.querySelector('[name="version"]').focus();
+      } catch (error) {
+        help.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,8 @@
+{#- Flash messages carried by the URL (?message=, ?warning=, ?error=). Errors are never green.
+    A page that already renders these itself sets {% set flash_inline = true %} at the top of its template. -#}
+{% if not flash_inline %}
+  {% set flash_params = request.query_params %}
+  {% if flash_params.get('message') %}<div class="form-success" style="margin-bottom:16px" role="status">{{ flash_params.get('message') }}</div>{% endif %}
+  {% if flash_params.get('warning') %}<div class="form-warn" style="margin-bottom:16px" role="status">{{ flash_params.get('warning') }}</div>{% endif %}
+  {% if flash_params.get('error') %}<div class="form-error" style="margin-bottom:16px" role="alert">{{ flash_params.get('error') }}</div>{% endif %}
+{% endif %}

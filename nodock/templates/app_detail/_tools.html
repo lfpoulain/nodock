@@ -1,0 +1,166 @@
+{#- Outils card of the Configuration tab: aqua packages (one row each, state against what is deployed), guided add,
+    suggestions from the code, server binaries and the text fallback. Needs `app`, `csrf_token` and `tab_config`
+    (tab_config.tools comes from ToolRoutes._tools_card_context). Actions post to /apps/<app>/tools. -#}
+{% from "_macros.html" import scope_chip, chip %}
+{% set tl = tab_config.tools %}
+{% set tool_form_action = '/apps/' ~ app.name ~ '/tools' %}
+{% macro recap_fields() -%}
+{%- if tab_config.recap_next %}<input type="hidden" name="next" value="deploy">{% if tab_config.recap_reset %}<input type="hidden" name="reset_data" value="1">{% endif %}{% endif -%}
+{%- endmacro %}
+{% macro tool_form(action, name, label, cls='btn btn-sm', package='', version='', title='') -%}
+<form class="tool-inline-form" method="post" action="/apps/{{ app.name }}/tools">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ recap_fields() }}
+  <input type="hidden" name="action" value="{{ action }}">
+  <input type="hidden" name="name" value="{{ name }}">
+  {% if package %}<input type="hidden" name="package" value="{{ package }}">{% endif %}
+  {% if version %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+  <button class="{{ cls }}" type="submit"{% if title %} title="{{ title }}"{% endif %}>{{ label }}</button>
+</form>
+{%- endmacro %}
+<div class="card" id="tools" style="margin-bottom:18px" data-tools-card
+     data-info-url="/api/v1/aqua/info" data-search-url="/api/v1/aqua/search" data-versions-url="/api/v1/aqua/versions"
+     data-test-url="/api/v1/apps/{{ app.name }}/tools/test">
+  <div class="card-h" style="flex-wrap:wrap">
+    <h3>Outils</h3>
+    {{ scope_chip('next') }}
+    <span class="sub">binaires installes par aqua, sans apt ni root</span>
+  </div>
+  <div class="card-b form-section">
+    <p class="muted" style="font-size:13px;margin:0">Chaque outil est installe dans le dossier de l'app avec une version figee : un deploy installe toujours la meme chose. Enregistrer ne change pas ce qui tourne.</p>
+
+    {% if tl.rows %}
+      <div class="tool-list" data-tool-list>
+        {% for row in tl.rows %}
+          <div class="tool-row" data-tool-row data-package="{{ row.name }}" data-state="{{ row.state }}"{% if not row.has_info %} data-needs-info{% endif %}>
+            <div class="tool-main">
+              <div class="tool-head">
+                <code class="mono tool-name{{ ' is-removed' if row.state == 'removed' }}">{{ row.name }}</code>
+                {% if row.version %}<span class="mono tool-version" title="Version figee">{{ row.version }}</span>
+                {% else %}{{ chip('pending', 'version non figee', 'Choisis une version pour un deploy reproductible') }}{% endif %}
+                {% if row.state == 'installed' %}{{ chip('ok', row.label) }}
+                {% elif row.state == 'removed' %}{{ chip('danger', row.label) }}
+                {% else %}{{ chip('pending', row.label) }}{% endif %}
+                {% if row.detail and row.state != 'installed' %}<span class="muted tool-detail">{{ row.detail }}</span>{% endif %}
+              </div>
+              <div class="tool-desc" data-tool-desc>{{ row.description }}</div>
+              <div class="tool-meta">Commandes : <span data-tool-commands>{% for command in row.commands %}<code class="code-inline">{{ command }}</code> {% endfor %}</span></div>
+              <div class="tool-test-result hidden" data-tool-test-result role="status"></div>
+            </div>
+            <div class="tool-actions">
+              {% if row.state == 'removed' %}
+                {{ tool_form('add', row.name, 'Garder', version=row.version, title='Annuler le retrait') }}
+              {% else %}
+                <button class="btn btn-sm" type="button" data-tool-version-toggle aria-expanded="false">Version</button>
+                {% if row.can_test %}<button class="btn btn-sm" type="button" data-tool-test>Tester</button>{% endif %}
+                {{ tool_form('remove', row.name, 'Retirer') }}
+              {% endif %}
+            </div>
+            {% if row.state != 'removed' %}
+              <form class="tool-version-form hidden" data-tool-version-form method="post" action="{{ tool_form_action }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                {{ recap_fields() }}
+                <input type="hidden" name="action" value="set_version">
+                <input type="hidden" name="name" value="{{ row.name }}">
+                <label class="field-label" for="tool-version-{{ loop.index }}">Version</label>
+                <select class="input mono" id="tool-version-{{ loop.index }}" name="version" data-version-select data-current="{{ row.version }}">
+                  <option value="{{ row.version }}" selected>{{ row.version or '(aucune)' }}</option>
+                </select>
+                <input class="input mono hidden" name="version" placeholder="v1.2.3" autocomplete="off" spellcheck="false" data-version-input disabled>
+                <button class="btn btn-sm btn-primary" type="submit">Appliquer</button>
+                <span class="field-hint" data-version-hint>Lecture des versions...</span>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted" style="font-size:13px;margin:0" id="tools-empty">Aucun outil pour l'instant. Cherche-en un ci-dessous.</p>
+    {% endif %}
+
+    <div class="field tool-add" data-tool-add>
+      <label class="field-label" for="tool-search">Ajouter un outil</label>
+      <input class="input mono" id="tool-search" type="search" autocomplete="off" spellcheck="false" placeholder="Cherche un outil : yq, ffmpeg, restic..." data-tool-search>
+      <div class="tool-results hidden" data-tool-results></div>
+      <form class="tool-add-form hidden" data-tool-add-form method="post" action="{{ tool_form_action }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {{ recap_fields() }}
+        <input type="hidden" name="action" value="add">
+        <input type="hidden" name="name" value="" data-add-name>
+        <div class="tool-head"><code class="mono tool-name" data-add-title></code></div>
+        <div class="tool-add-version">
+          <label class="field-label" for="tool-add-version">Version</label>
+          <select class="input mono" id="tool-add-version" name="version" data-add-select></select>
+          <input class="input mono hidden" name="version" placeholder="v1.2.3" autocomplete="off" spellcheck="false" data-add-input disabled>
+        </div>
+        <p class="field-hint" data-add-note></p>
+        <div class="btn-row">
+          <button class="btn btn-ghost btn-sm" type="button" data-add-cancel>Annuler</button>
+          <button class="btn btn-primary btn-sm" type="submit" data-add-submit>Ajouter</button>
+        </div>
+      </form>
+      <span class="field-hint">3 caracteres minimum. La derniere version est choisie puis figee, pour que chaque deploy installe exactement la meme chose.</span>
+    </div>
+
+    {% if tl.suggestions %}
+      <div class="tool-section" id="tool-suggestions">
+        <h4>Suggeres d'apres le code</h4>
+        <p class="muted" style="font-size:13px;margin:0 0 8px">Ces commandes sont appelees par le code deploye et aucun outil aqua ne les fournit. Rien n'est ajoute sans ton accord.</p>
+        <div class="storage-path-list">
+          {% for item in tl.suggestions %}
+            <div class="storage-path-row" data-package="{{ item.package }}"{% if not item.has_info %} data-needs-info{% endif %}>
+              <div>
+                <div class="mono storage-path-name">{{ item.package }}</div>
+                <div class="storage-path-source"><span data-tool-desc>{{ item.description }}</span> Appelle : {{ item.commands | join(', ') }} (dans <span class="mono">{{ item.source }}</span>)</div>
+              </div>
+              {{ tool_form('add', item.package, 'Ajouter') }}
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    {% if tl.system_rows %}
+      <div class="tool-section" id="system-tools">
+        <h4>Binaire du serveur (non reproductible)</h4>
+        <p class="tool-warning">Ces binaires viennent du serveur : leur version change avec le serveur, pas avec l'app. Prefere un outil aqua quand il existe.</p>
+        <div class="storage-path-list">
+          {% for row in tl.system_rows %}
+            <div class="storage-path-row" data-system-tool="{{ row.name }}">
+              <div>
+                <div class="mono storage-path-name">{{ row.name }}</div>
+                <div class="storage-path-source mono">{{ row.target }}</div>
+              </div>
+              <div class="tool-actions">
+                {% if row.aqua_package %}
+                  {{ tool_form('replace_system', row.name, 'Remplacer par aqua', package=row.aqua_package, title=('Retire le binaire du serveur et utilise ' ~ row.aqua_package ~ (' (deja ajoute)' if row.aqua_present else ' a sa derniere version'))) }}
+                {% endif %}
+                {{ tool_form('remove_system', row.name, 'Retirer') }}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <details class="tool-text" id="tools-text" {% if tl.text_changed or tab_config.form_error %}open{% endif %}>
+      <summary>Editer en texte</summary>
+      <form class="form-section" style="margin-top:12px" method="post" action="/apps/{{ app.name }}/settings" data-dirty-guard>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {{ recap_fields() }}
+        <div class="field" data-aqua-package-field>
+          <label class="field-label" for="settings-tool-packages">Packages aqua</label>
+          <textarea class="textarea mono" id="settings-tool-packages" name="tool_packages" rows="3" placeholder="mikefarah/yq@v4.45.1" data-aqua-package-input>{{ tab_config.form.tool_packages }}</textarea>
+          <div class="aqua-suggest-list hidden" data-aqua-package-suggestions></div>
+          <span class="field-hint">Un paquet par ligne, ex. mikefarah/yq@v4.45.1 (<code class="code-inline">tools.packages</code> du nodock.yml).</span>
+        </div>
+        <div class="field">
+          <label class="field-label" for="settings-system-tools">Binaire du serveur (non reproductible)</label>
+          <textarea class="textarea mono" id="settings-system-tools" name="system_tools" rows="3" placeholder="yt-dlp=/usr/local/bin/yt-dlp">{{ tab_config.form.system_tools }}</textarea>
+          <span class="field-hint">nom=/chemin/absolu : rend un binaire du serveur disponible pour l'app (<code class="code-inline">tools.system</code>).</span>
+        </div>
+        <div class="btn-row"><button class="btn" type="submit" name="action" value="save">Enregistrer les outils</button></div>
+      </form>
+    </details>
+  </div>
+</div>

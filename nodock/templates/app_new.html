@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% from "_macros.html" import crumb_sep %}
+{% block title %}Nouvelle app - NoDock{% endblock %}
+{% block crumbs %}
+  <a href="/">Applications</a>
+  {{ crumb_sep() }}
+  <span class="here">Nouvelle app</span>
+{% endblock %}
+{% block content %}
+{% set default_versions = versions | selectattr('is_default') | list %}
+{% set default_version = default_versions[0] if default_versions else (versions[0] if versions else none) %}
+{% set form_runtime = form.runtime_type or 'auto' %}
+{% set has_url = form.source_url %}
+<div class="page-narrow" id="new-app" data-static-start="{{ static_start_command }}" data-url-template="{{ '1' if instance_config.app_url_template else '0' }}" data-url-pattern="{{ instance_config.app_url_template }}">
+  <div class="page-head">
+    <div>
+      <h1>Nouvelle app</h1>
+      <p>Colle l'URL de ton depot Git. NoDock detecte comment lancer l'app, puis te montre un recap avant tout deploy.</p>
+    </div>
+    <a class="btn btn-ghost" href="/">Annuler</a>
+  </div>
+
+  {% if error %}
+    <div class="form-error" style="margin-bottom:16px">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="/apps" id="new-app-form" data-dirty-guard data-spinner-title="Preparation" data-spinner-text="Enregistrement de l'app et lecture du .env.example...">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" id="package-manager" name="package_manager" value="{{ form.package_manager or '' }}">
+    <div class="hidden" data-start-process-list>
+      {% for process in form.start_processes or [] %}
+        <input name="start_process_name" value="{{ process.name }}">
+        <textarea name="start_process_command">{{ process.command }}</textarea>
+      {% endfor %}
+    </div>
+    <button class="np-default-submit" type="submit" name="after" value="recap" tabindex="-1" aria-hidden="true"></button>
+
+    <section class="card" style="margin-bottom:16px">
+      <div class="card-h"><h3>Depot Git</h3></div>
+      <div class="card-b form-section">
+        <div class="field">
+          <label class="field-label" for="source-url">URL du depot Git</label>
+          <div class="row gap-2">
+            <input class="input mono" id="source-url" name="source_url" placeholder="https://github.com/moi/mon-script.git" value="{{ form.source_url or '' }}" required autofocus autocomplete="off" spellcheck="false">
+            <button class="btn btn-sm" id="detect-btn" type="button">Detecter</button>
+          </div>
+          <span class="field-hint">Depot public, ou depot prive si Git est deja authentifie sur ce serveur (cle SSH ou jeton).</span>
+          <div class="muted" id="detect-status" aria-live="polite">La detection demarre des que l'URL est collee.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card np-launch{% if not has_url %} hidden{% endif %}" id="launch-card" style="margin-bottom:16px">
+      <div class="card-h"><h3>Ce que NoDock va lancer</h3></div>
+      <div class="card-b">
+        <div class="kv np-kv">
+          <div class="k">Nom de l'app</div>
+          <div class="v">
+            <input class="input mono" id="name" name="name" placeholder="mon-api" pattern="[a-z0-9-]+" value="{{ form.name or '' }}" required>
+            <span class="field-hint">Lettres minuscules, chiffres et tirets. Sert aussi de nom de dossier sur le serveur.</span>
+          </div>
+
+          <div class="k">Branche</div>
+          <div class="v" data-row="branch">
+            <div class="np-line"><code class="code-inline" data-view>-</code> <span class="chip chip-muted" data-chip>par defaut du depot</span> <button class="btn btn-ghost btn-sm" type="button" data-toggle>Modifier</button></div>
+            <div class="np-edit{% if not form.source_branch %} hidden{% endif %}" data-edit>
+              <input class="input mono" id="source-branch" name="source_branch" list="branch-options" placeholder="Branche par defaut du depot" value="{{ form.source_branch or '' }}" autocomplete="off">
+              <datalist id="branch-options"></datalist>
+            </div>
+          </div>
+
+          <div class="k">Langage</div>
+          <div class="v" data-row="runtime">
+            <div class="np-line"><span class="rt-pill" data-pill>-</span> <span data-view>Auto</span> <span class="chip chip-muted" data-chip>par defaut</span> <button class="btn btn-ghost btn-sm" type="button" data-toggle>Modifier</button></div>
+            <div class="form-info hidden" id="runtime-install-note" style="margin-top:8px"></div>
+            <div class="np-edit{% if form_runtime == 'auto' and not form.runtime_version %} hidden{% endif %}" data-edit>
+              <div class="segmented" role="radiogroup" aria-label="Langage">
+                {% for value, label in [('auto', 'Auto'), ('python', 'Python'), ('node', 'Node'), ('static', 'Site statique')] %}
+                  <input id="rt-{{ value }}" type="radio" name="runtime_type" value="{{ value }}" {% if form_runtime == value %}checked{% endif %}>
+                  <label for="rt-{{ value }}">{{ label }}</label>
+                {% endfor %}
+              </div>
+              <div class="field" style="margin-top:10px">
+                <label class="field-label" id="runtime-version-label" for="runtime-version">Version</label>
+                <select class="input runtime-version-select" id="runtime-version" name="runtime_version">
+                  <option value="" data-label="Auto">Auto</option>
+                  <optgroup label="Python installes par NoDock" data-runtime="python">
+                    {% for version in versions %}
+                      <option value="{{ version.version }}" data-label="Python {{ version.version }}" data-runtime="python" data-default="{{ '1' if version.is_default else '0' }}" {% if form.runtime_version == version.version %}selected{% endif %}>Python {{ version.version }}{% if version.is_default %} - defaut{% endif %}</option>
+                    {% else %}
+                      <option value="" data-runtime="python" disabled>Aucun Python installe</option>
+                    {% endfor %}
+                  </optgroup>
+                  <optgroup label="Node installes par NoDock" data-runtime="node">
+                    {% for version in node_versions %}
+                      <option value="{{ version.version }}" data-label="Node {{ version.version }}" data-runtime="node" data-default="{{ '1' if version.is_default else '0' }}" {% if form.runtime_version == version.version %}selected{% endif %}>Node {{ version.version }}{% if version.is_default %} - defaut{% endif %}</option>
+                    {% else %}
+                      <option value="" data-runtime="node" disabled>Aucun Node installe</option>
+                    {% endfor %}
+                  </optgroup>
+                  {% set family_versions = node_versions if form_runtime == 'node' else versions %}
+                  {% if form.runtime_version and form.runtime_version not in (family_versions | map(attribute='version') | list) %}
+                    <option value="{{ form.runtime_version }}" data-runtime="{{ 'node' if form_runtime == 'node' else 'python' }}" data-label="{{ form.runtime_version }}" selected>{{ form.runtime_version }} - version configuree</option>
+                  {% endif %}
+                </select>
+                <span class="field-hint">Les versions s'installent dans <a href="/settings/runtimes" target="_blank" rel="noopener">Versions Python et Node</a>.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="k">Commande de demarrage</div>
+          <div class="v" data-row="start">
+            <div class="np-line"><code class="code-inline" data-view>-</code> <span class="chip chip-muted" data-chip>par defaut</span> <button class="btn btn-ghost btn-sm" type="button" data-toggle>Modifier</button></div>
+            <div class="np-edit{% if not form.start_command %} hidden{% endif %}" data-edit>
+              <textarea class="textarea mono" id="start-command" name="start_command" rows="2" placeholder="python main.py">{{ form.start_command or '' }}</textarea>
+              <span class="field-hint">La commande qui lance ton app. Utilise $PORT si c'est un serveur web.</span>
+            </div>
+          </div>
+
+          <div class="k">Port</div>
+          <div class="v" data-row="port">
+            <div class="np-line"><span data-view>Automatique (choisi au deploy)</span> <span class="chip chip-muted hidden" data-chip></span> <button class="btn btn-ghost btn-sm" type="button" data-toggle>Modifier</button></div>
+            <div class="np-edit{% if not form.port and not form.ignore_repo_port %} hidden{% endif %}" data-edit>
+              <input class="input mono" id="port" name="port" value="{{ form.port or '' }}" placeholder="Auto" inputmode="numeric" autocomplete="off">
+              <label class="check-row hidden" id="ignore-port-row"><input type="checkbox" id="ignore-repo-port" name="ignore_repo_port" value="1" {% if form.ignore_repo_port %}checked{% endif %}> Ignorer le port du nodock.yml du depot</label>
+              <span class="field-hint">Ton app doit ecouter sur la variable PORT. Inutile pour un script sans serveur web.</span>
+            </div>
+          </div>
+
+          <div class="k">Variables</div>
+          <div class="v">
+            <span id="env-view" class="muted">-</span>
+            <span class="field-hint">Elles seront pre-remplies une fois ; tu pourras les completer avant le deploy.</span>
+          </div>
+
+          <div class="k"><code class="code-inline">nodock.yml</code></div>
+          <div class="v" id="repo-config-view"><span class="muted">-</span></div>
+        </div>
+        <div class="form-warn hidden" id="detect-warnings" style="margin-top:12px;white-space:pre-line"></div>
+      </div>
+
+      <details class="np-advanced" id="advanced-options"{% if form.install_command or form.build_command or form.migrate_command or form.subdomain or form.run_mode or error %} open{% endif %}>
+        <summary>Options avancees</summary>
+        <div class="card-b form-section">
+          {% if instance_config.app_url_template %}
+          <div class="field">
+            <label class="field-label" for="subdomain">Sous-domaine</label>
+            <input class="input mono" id="subdomain" name="subdomain" value="{{ form.subdomain or '' }}" placeholder="Nom de l'app par defaut" maxlength="63" pattern="[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?" autocomplete="off">
+            <span class="field-hint" id="subdomain-hint">Adresse : {{ instance_config.app_url_template }}</span>
+          </div>
+          {% endif %}
+          <div class="field">
+            <label class="field-label" for="run-mode">Type d'execution</label>
+            <select class="input" id="run-mode" name="run_mode" data-run-mode>
+              <option value="" {% if not form.run_mode %}selected{% endif %}>Automatique (service, ou selon nodock.yml)</option>
+              {% for value, label in run_mode_choices %}
+                <option value="{{ value }}" {% if form.run_mode == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <span class="field-hint" id="run-mode-hint">Service : l'app reste en marche. Une fois / Planifie : un script qui se termine, sans redemarrage en boucle.</span>
+          </div>
+          <div class="field{% if form.run_mode != 'cron' %} hidden{% endif %}" data-cron-field>
+            <label class="field-label" for="cron">Planification</label>
+            <input class="input mono" id="cron" name="cron" value="{{ form.cron or '' }}" placeholder="*/15 * * * *" autocomplete="off" spellcheck="false">
+            <span class="field-hint">5 champs : minute heure jour-du-mois mois jour-de-la-semaine (heure du serveur).</span>
+          </div>
+          <div class="field">
+            <label class="field-label" for="install-command">Commande d'installation</label>
+            <input class="input mono" id="install-command" name="install_command" value="{{ form.install_command or '' }}" placeholder="Automatique" autocomplete="off">
+            <span class="field-hint">Vide = automatique.</span>
+          </div>
+          <div class="field">
+            <label class="field-label" for="build-command">Commande de build</label>
+            <input class="input mono" id="build-command" name="build_command" value="{{ form.build_command or '' }}" autocomplete="off">
+            <span class="field-hint">Optionnelle.</span>
+          </div>
+          <div class="field">
+            <label class="field-label" for="migrate-command">Commande avant demarrage</label>
+            <input class="input mono" id="migrate-command" name="migrate_command" value="{{ form.migrate_command or '' }}" autocomplete="off">
+            <span class="field-hint">Optionnelle.</span>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <div class="np-footer">
+      <span class="muted">Rien n'est lance avant ta confirmation sur l'ecran suivant.</span>
+      <div class="np-footer-btns">
+        <a class="btn btn-ghost" href="/">Annuler</a>
+        <button class="btn" type="submit" name="after" value="save">Enregistrer sans deployer</button>
+        <button class="btn btn-primary" type="submit" name="after" value="recap" id="submit-btn">Continuer</button>
+      </div>
+    </div>
+  </form>
+</div>
+<style>
+  .np-default-submit { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+  .np-kv { align-items: start; }
+  .np-kv .v { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .np-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .np-edit { display: flex; flex-direction: column; gap: 6px; }
+  .np-advanced { border-top: 1px solid var(--border); }
+  .np-advanced > summary { cursor: pointer; padding: 12px 16px; font-weight: 650; color: var(--text-2); }
+  .np-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .np-footer-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  @media (max-width: 680px) { .np-footer-btns { width: 100%; } .np-footer-btns .btn-primary { flex: 1; } }
+</style>
+<script src="/static/js/app-new.js?v={{ asset_version }}" defer></script>
+{% endblock %}

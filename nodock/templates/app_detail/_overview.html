@@ -1,0 +1,213 @@
+{#- Apercu tab: the four states, last deploy, history, server paths, recent tasks. Needs the frame context
+    (app, state, public_url, direct_url) and tab_overview (see AppRoutes._overview_tab_context). -#}
+{% from "_macros.html" import status_badge, deploy_result, chip, when, commit, trigger_label %}
+{% set ov = tab_overview %}
+{% set ov_deployed = state.deployed %}
+{% set ov_pending = state.pending %}
+{% set ov_prepared = state.prepared_config %}
+{% set ov_status = state.display_status %}
+{% set ov_last = state.last_deploy %}
+{% set ov_crashed = ov_status in ['crashed', 'starting'] %}
+{% set ov_open_url = public_url or direct_url %}
+{% set ov_pending_count = ov_pending.pending_count if not state.is_draft else 0 %}
+  <section class="tab-panel" id="panel-overview">
+    <div class="state-strip" id="state-strip">
+      <div class="state-card" id="card-git">
+        <div class="state-title">Depot Git</div>
+        <div class="state-main mono">{{ ov_prepared.source_branch or 'branche par defaut' }}</div>
+        {% if state.is_draft %}
+        <div class="state-sub">Le dernier commit sera installe au premier deploy.</div>
+        <div class="state-foot"><a class="btn btn-ghost btn-sm" href="/apps/{{ app.name }}?tab=config&amp;next=deploy#source">Modifier le depot</a></div>
+        {% else %}
+        <div class="state-sub">Dernier commit : <span class="mono" data-git-commit>verification...</span></div>
+        <div class="state-sub" data-git-chip></div>
+        <div class="state-sub" data-git-checked></div>
+        <div class="state-foot"><button class="btn btn-ghost btn-sm" type="button" data-git-refresh>Verifier a nouveau</button></div>
+        {% endif %}
+      </div>
+
+      <div class="state-card" id="card-next">
+        <div class="state-title">Prochain deploy</div>
+        <div class="state-main">
+          {% if state.is_draft %}
+            {{ chip('new', 'Premier deploy a faire') }}
+          {% elif ov_pending.has_changes %}
+            {{ chip('pending', ov_pending_count ~ (' modification en attente' if ov_pending_count == 1 else ' modifications en attente')) }}
+          {% else %}
+            {{ chip('ok', 'Identique au deploye') }}
+          {% endif %}
+        </div>
+        {% if ov_pending.has_changes and not state.is_draft %}
+          {% for line in ov.pending_summary.lines %}<div class="state-sub">{{ line }}</div>{% endfor %}
+          {% if ov.pending_summary.extra %}<div class="state-sub muted">+{{ ov.pending_summary.extra }} autres</div>{% endif %}
+        {% endif %}
+        <div class="state-foot">
+          {% if ov_pending.has_changes %}
+          <a class="btn btn-ghost btn-sm" href="/apps/{{ app.name }}/deploy">Voir le recap</a>
+          {% else %}
+          <a class="btn btn-ghost btn-sm" href="/apps/{{ app.name }}?tab=config">Modifier la configuration</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="state-card" id="card-deployed">
+        <div class="state-title">Deploye</div>
+        {% if ov_deployed %}
+        <div class="state-main">{{ commit(ov_deployed.commit_hash, ov_deployed.commit_subject or '') }}</div>
+        <div class="state-sub">deploye le {{ when(ov_deployed.deployed_at) }}</div>
+        <div class="state-sub">
+          <span class="rt-pill rt-{{ state.runtime.type }}">{{ state.runtime.label }}{% if state.runtime.version %} {{ state.runtime.version }}{% endif %}</span>
+          {% if ov_deployed.config.port %}<span class="mono">Port {{ ov_deployed.config.port }}</span>{% endif %}
+        </div>
+        {% set ov_tool_count = (ov_deployed.config.tool_packages | length) + (ov_deployed.config.system_tools | length) %}
+        {% if ov_tool_count %}<div class="state-sub" id="deployed-tools"><a href="/apps/{{ app.name }}?tab=config#tools">{{ ov_tool_count }} outil{{ 's' if ov_tool_count > 1 }}</a></div>{% endif %}
+        <div class="state-sub">{{ status_badge(ov_status) }}</div>
+        {% else %}
+        <div class="state-sub">Rien n'est deploye pour l'instant.</div>
+        {% endif %}
+        <div class="state-foot">
+          {% if ov_status == 'running' and ov_open_url %}
+          <a class="btn btn-ghost btn-sm" href="{{ ov_open_url }}" target="_blank" rel="noreferrer">Ouvrir l'app</a>
+          {% else %}
+          <a class="btn btn-ghost btn-sm" href="/apps/{{ app.name }}/logs">Voir les logs</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="state-card" id="card-data">
+        <div class="state-title">Donnees conservees</div>
+        <div class="state-main">{% if ov.kept_count %}{{ ov.kept_count }} {{ 'fichier conserve' if ov.kept_count == 1 else 'fichiers conserves' }}{% else %}Aucun fichier conserve{% endif %}</div>
+        <div class="state-sub">data/ : {{ ov.data_usage.bytes | filesize }}{% if ov.data_usage.truncated %} ou plus{% endif %}</div>
+        <div class="state-sub">{% if ov.latest_snapshot %}Derniere sauvegarde : {{ when(ov.latest_snapshot.created_at) }}{% else %}Aucune sauvegarde{% endif %}</div>
+        <div class="state-foot"><a class="btn btn-ghost btn-sm" href="/apps/{{ app.name }}?tab=files&amp;root=data">Voir les fichiers</a></div>
+      </div>
+    </div>
+
+    {% set crash_block %}
+      <div id="crash-block">
+        {% if ov_status == 'crashed' %}
+        <div class="form-error" style="margin-bottom:12px">L'app s'est arretee en erreur (plante).</div>
+        {% else %}
+        <div class="form-warn" style="margin-bottom:12px">L'app redemarre en boucle.</div>
+        {% endif %}
+        <div class="field-label" style="margin-bottom:6px">Dernieres erreurs de l'app</div>
+        {% if ov.stderr_tail %}
+        <pre class="log-box" id="stderr-tail" style="min-height:0;max-height:190px">{{ ov.stderr_tail }}</pre>
+        {% else %}
+        <p class="muted" style="font-size:13px">Aucune ligne dans logs/stderr.log pour le moment.</p>
+        {% endif %}
+        <div class="row gap-2" style="margin-top:12px;flex-wrap:wrap">
+          <a class="btn" href="/apps/{{ app.name }}/logs?stream=stderr">Voir tous les logs</a>
+          {% if not state.active_job %}
+          <form method="post" action="/apps/{{ app.name }}/start" style="margin:0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-primary" type="submit">Relancer</button>
+          </form>
+          {% endif %}
+        </div>
+        {% if ov_pending.has_changes and not state.is_draft %}
+        <p class="muted" style="font-size:12.5px;margin-top:10px">Redemarrer n'applique pas les modifications en attente — Deployer pour les appliquer.</p>
+        {% endif %}
+      </div>
+    {% endset %}
+
+    {% if ov_deployed and state.run.mode != 'service' %}
+    <div class="card" style="margin-bottom:14px" id="run-card">
+      <div class="card-h"><h3>Execution</h3></div>
+      <div class="card-b">
+        <div class="kv">
+          <div class="k">Type d'execution</div><div class="v">{{ ui_labels.run_mode.get(state.run.mode, state.run.mode) }}</div>
+          {% if state.run.mode == 'cron' %}
+          <div class="k">Planification</div><div class="v mono">{{ state.run.cron or '-' }}</div>
+          <div class="k">Prochaine execution</div><div class="v">{% if state.run.next_run %}{{ when(state.run.next_run) }}{% elif ov_status == 'stopped' %}<span class="muted">arretee (aucune execution prevue)</span>{% else %}<span class="muted">-</span>{% endif %}</div>
+          {% endif %}
+          <div class="k">Dernier lancement</div><div class="v">{% if ov.last_run and ov.last_run.started_at %}{{ when(ov.last_run.started_at) }}{% else %}<span class="muted">-</span>{% endif %}</div>
+          <div class="k">Resultat</div><div class="v">{% if ov.last_run and ov.last_run.status == 'running' %}{{ status_badge('running') }}{% elif ov.last_run and ov.last_run.exit_code is not none %}{{ ov.last_run.exit_code | exit_code }}{% else %}<span class="muted">-</span>{% endif %}</div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if ov_last %}
+    <div class="card" style="margin-bottom:14px" id="last-deploy">
+      <div class="card-h"><h3>Dernier deploy</h3></div>
+      <div class="card-b">
+        <div class="kv">
+          <div class="k">Resultat</div><div class="v">{{ deploy_result(ov_last.status, ov_last.rolled_back) }}</div>
+          <div class="k">Date</div><div class="v">{{ when(ov_last.started_at) }}</div>
+          <div class="k">Commit</div><div class="v">{{ commit(ov_last.commit_hash) }}</div>
+          <div class="k">Declencheur</div><div class="v">{{ trigger_label(ov_last.trigger) }}</div>
+          <div class="k">Duree</div><div class="v">{{ ov_last.duration_s | duration }}</div>
+        </div>
+        {% if ov_last.status == 'failed' %}
+        <div style="margin-top:14px">
+          <div class="form-error">
+            {% if ov_last.rolled_back %}Deploy echoue — version precedente restauree{% if ov_deployed and ov_deployed.commit_short %} : l'app tourne toujours sur {{ ov_deployed.commit_short }}{% endif %}.
+            {% elif state.is_draft %}Le premier deploy a echoue. Rien n'a ete demarre.
+            {% else %}Le dernier deploy a echoue.{% endif %}
+          </div>
+          {% if ov_last.error %}<pre class="log-box" style="min-height:0;max-height:200px;margin-top:10px">{{ ov_last.error[:400] }}</pre>{% endif %}
+          <div class="row gap-2" style="margin-top:12px;flex-wrap:wrap">
+            {% if ov_last.job_id %}<a class="btn" href="/jobs/{{ ov_last.job_id }}">Voir le log du deploy</a>{% endif %}
+            <a class="btn" href="/apps/{{ app.name }}?tab=config&amp;next=deploy">Modifier la configuration</a>
+            <a class="btn" href="/apps/{{ app.name }}/env/edit?next=deploy">Modifier les variables</a>
+          </div>
+        </div>
+        {% endif %}
+        {% if ov_crashed %}<div style="margin-top:16px">{{ crash_block }}</div>{% endif %}
+      </div>
+    </div>
+    {% elif ov_crashed %}
+    <div class="card" style="margin-bottom:14px"><div class="card-b">{{ crash_block }}</div></div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom:14px" id="deploy-history">
+      <div class="card-h"><h3>Historique des deploys</h3></div>
+      {% if ov.history %}
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th>Date</th><th>Commit</th><th class="col-opt">Declencheur</th><th>Resultat</th><th class="col-opt">Duree</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for item in ov.history %}
+            <tr>
+              <td>{{ when(item.started_at) }}</td>
+              <td>{{ commit(item.commit_hash) }}</td>
+              <td class="col-opt">{{ trigger_label(item.trigger) }}</td>
+              <td>{{ deploy_result(item.status, item.rolled_back) }}</td>
+              <td class="col-opt muted">{{ item.duration_s | duration }}</td>
+              <td class="text-right">{% if item.job_id %}<a class="btn btn-ghost btn-sm" href="/jobs/{{ item.job_id }}">Log</a>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="card-b muted">Aucun deploy pour l'instant.</div>
+      {% endif %}
+    </div>
+
+    <details class="card" style="margin-bottom:14px" id="server-paths">
+      <summary class="card-h" style="cursor:pointer"><h3>Emplacements sur le serveur</h3></summary>
+      <div class="card-b">
+        <div class="kv">
+          <div class="k">Dossier de l'app</div><div class="v mono">{{ ov.paths.root }}</div>
+          <div class="k">Code deploye (current/)</div><div class="v mono">{{ ov.paths.current }}</div>
+          <div class="k">Donnees conservees (data/)</div><div class="v"><span class="mono">{{ ov.paths.data }}</span> <span class="muted">accessible dans l'app via NODOCK_APP_DATA</span></div>
+          <div class="k">Logs</div><div class="v mono">{{ ov.paths.logs }}</div>
+          <div class="k">Prochain deploy - configuration</div><div class="v mono">{{ ov.paths.prepared_config }}</div>
+          <div class="k">Prochain deploy - variables</div><div class="v mono">{{ ov.paths.prepared_env }}</div>
+          <div class="k">Deploye - etat enregistre</div><div class="v mono">{{ ov.paths.deployed_state }}</div>
+          <div class="k">Process PM2</div><div class="v mono">{{ app.pm2_name or '-' }}</div>
+          <div class="k">Plage de ports automatique</div><div class="v mono">{{ settings.port_min }}-{{ settings.port_max }}</div>
+        </div>
+      </div>
+    </details>
+
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <h2 style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-4)">Taches recentes</h2>
+      <a class="btn btn-ghost btn-sm" href="/jobs">Tout voir</a>
+    </div>
+    {% with jobs = ov.jobs %}{% include "jobs_table.html" %}{% endwith %}
+  </section>

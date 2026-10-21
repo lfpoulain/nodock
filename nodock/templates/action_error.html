@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Action indisponible - NoDock{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-b">
+    <h1 style="font-size:19px;margin-bottom:8px">Action indisponible</h1>
+    <p style="margin-bottom:16px">{{ error }}</p>
+    <div class="row gap-2" style="flex-wrap:wrap">
+      {% if fix_url %}<a class="btn btn-primary" href="{{ fix_url }}">{{ fix_label }}</a>{% endif %}
+      <a class="btn" href="{{ back_url }}">Retour {{ back_label or "a l'app" }}</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

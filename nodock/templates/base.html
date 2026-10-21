@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}NoDock{% endblock %}</title>
+  <link rel="icon" href="/static/logo-icon-transparent.png">
+  <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+  {% if session %}
+  <script>window.NODOCK_LABELS = {{ ui_labels | tojson }};</script>
+  <script src="/static/js/nodock.js?v={{ asset_version }}"></script>
+  <script src="/static/js/log-viewer.js?v={{ asset_version }}"></script>
+  {% endif %}
+</head>
+<body>
+{% if session %}
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Navigation principale">
+    <a class="brand" href="/" aria-label="NoDock">
+      <img class="brand-logo" src="/static/logo-icon-transparent.png" width="38" height="38" alt="">
+      <img class="brand-wordmark" src="/static/logo-wordmark.png" width="112" height="26" alt="">
+    </a>
+
+    <nav class="nav-section" aria-label="Pilotage">
+      <div class="nav-label">Pilotage</div>
+      <a class="nav-item {% if request.url.path == '/' or request.url.path.startswith('/apps') %}active{% endif %}" href="/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+        </svg>
+        <span>Applications</span>
+        <span class="nav-count hidden" id="sb-apps-count"></span>
+      </a>
+      <a class="nav-item {% if request.url.path.startswith('/jobs') %}active{% endif %}" href="/jobs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+        </svg>
+        <span>Taches</span>
+        <span class="nav-count hidden" id="sb-jobs-count"></span>
+      </a>
+    </nav>
+
+    <nav class="nav-section" aria-label="Systeme">
+      <div class="nav-label">Systeme</div>
+      <a class="nav-item {% if request.url.path == '/settings' %}active{% endif %}" href="/settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
+        </svg>
+        <span>Parametres</span>
+      </a>
+      <a class="nav-item {% if request.url.path.startswith('/settings/runtimes') %}active{% endif %}" href="/settings/runtimes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="14" rx="2"/>
+          <path d="M8 21h8M12 17v4"/>
+        </svg>
+        <span>Python et Node</span>
+      </a>
+      <a class="nav-item {% if request.url.path.startswith('/settings/logs') %}active{% endif %}" href="/settings/logs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 17l6-6-6-6"/><path d="M12 19h8"/>
+        </svg>
+        <span>Journal NoDock</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="host-card">
+        <div class="host-row">
+          <span class="k">Hote</span>
+          <span class="v">{{ request.url.hostname or "localhost" }}</span>
+        </div>
+        <div class="host-row">
+          <span class="k">Ecoute</span>
+          <span class="v">{{ settings.bind_host }}:{{ settings.bind_port }}</span>
+        </div>
+        <div class="host-row">
+          <span class="k">Apps</span>
+          <span class="v" id="sb-running">-</span>
+        </div>
+        <div class="host-row">
+          <span class="k">Ports</span>
+          <span class="v">{{ settings.port_min }}-{{ settings.port_max }}</span>
+        </div>
+      </div>
+      {% set pm2_ok = pm2_status.ok if pm2_status is defined else none %}
+      <div class="pm2-status" id="sb-pm2"{% if pm2_ok is false and pm2_status.error %} title="{{ pm2_status.error }}"{% endif %}>
+        <span class="pm2-dot{% if pm2_ok is false %} pm2-dot-off{% endif %}" id="sb-pm2-dot" aria-hidden="true"></span>
+        <span id="sb-pm2-text">{% if pm2_ok is false %}PM2 ne repond pas{% else %}PM2 repond{% endif %}</span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs">{% block crumbs %}<span class="here">NoDock</span>{% endblock %}</div>
+      <div class="topbar-right">
+        <div class="user-chip">
+          <span class="user-avatar" aria-hidden="true">{{ session.username[:1] | upper if session.username else "A" }}</span>
+          <span>{{ session.username }}</span>
+        </div>
+        <form method="post" action="/logout" style="display:contents">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button class="btn btn-ghost btn-sm" type="submit">Deconnexion</button>
+        </form>
+      </div>
+    </header>
+    <main class="page">
+      {% for name, error in (config_errors or {}).items() %}
+        <div class="form-error" style="margin-bottom:16px" data-config-error="{{ name }}">
+          Configuration invalide pour {{ name }} : {{ error }}
+          NoDock affiche les dernieres valeurs connues. <a href="/apps/{{ name }}/config/edit">Corriger dans l'editeur YAML</a>
+        </div>
+      {% endfor %}
+      {% include "_flash.html" %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+{% endif %}
+</body>
+</html>

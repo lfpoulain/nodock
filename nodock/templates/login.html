@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion - NoDock</title>
+  <link rel="icon" href="/static/logo-icon-transparent.png">
+  <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+</head>
+<body>
+<div class="page-unauth">
+  <div class="login-box">
+    <div class="login-brand">
+      <img class="login-logo-full" src="/static/logo.png" alt="NoDock">
+    </div>
+
+    {% if notice %}
+      <div class="form-warn" style="margin-bottom:16px">{{ notice }}</div>
+    {% endif %}
+    {% if error %}
+      <div class="form-error" style="margin-bottom:16px">{{ error }}</div>
+    {% endif %}
+
+    <form class="col gap-3" method="post" action="/login">
+      <div class="field">
+        <label class="field-label" for="username">Utilisateur</label>
+        <input class="input" id="username" name="username" autocomplete="username" required autofocus>
+      </div>
+      <div class="field">
+        <label class="field-label" for="password">Mot de passe</label>
+        <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-primary w-full" style="margin-top:4px" type="submit">Se connecter</button>
+    </form>
+  </div>
+</div>
+</body>
+</html>

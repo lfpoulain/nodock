@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import job_badge, when, crumb_sep %}
+{% block title %}Tache {{ job.id }} - NoDock{% endblock %}
+{% block crumbs %}
+  <a href="/jobs">Taches</a>
+  {{ crumb_sep() }}
+  <span class="here">#{{ job.id }}</span>
+{% endblock %}
+{% block content %}
+<div class="page-wide" id="job-page" style="max-width:900px" data-job-id="{{ job.id }}" data-kind="{{ job.kind }}" data-initial-status='{{ job.status | tojson }}'>
+  <div class="page-head">
+    <div>
+      <h1 style="font-size:19px">{{ job.title }}</h1>
+      <p class="row gap-2" style="flex-wrap:wrap">
+        {{ job_badge(job.status, 'id="job-status-badge"') }}
+        <span>lance le {{ when(started_at) }}</span>
+        {% if duration_s is not none %}<span>duree {{ duration_s | duration }}</span>{% endif %}
+        <span class="mono muted">#{{ job.id }}</span>
+      </p>
+    </div>
+    <div class="row gap-2" style="flex-wrap:wrap">
+      {% if related_app %}
+      <a id="app-link" class="btn" href="/apps/{{ related_app.name }}">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        Voir l'app
+      </a>
+      {% endif %}
+      <a class="btn" href="/jobs">Toutes les taches</a>
+    </div>
+  </div>
+
+  <div class="form-{{ result.tone }}" id="job-result" style="margin-bottom:16px" role="status">
+    <div>{{ result.message }}</div>
+    {% if result.detail %}<div class="mono" style="margin-top:8px;font-size:12px;overflow-wrap:anywhere">{{ result.detail }}</div>{% endif %}
+    {% if result.actions %}
+    <div class="row gap-2" style="margin-top:12px;flex-wrap:wrap">
+      {% for action in result.actions %}
+      <a class="btn btn-sm{% if action.primary %} btn-primary{% endif %}" href="{{ action.href }}"{% if action.external %} target="_blank" rel="noreferrer"{% endif %}>{{ action.label }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="log-toolbar">
+    <div class="system-log-meta">
+      <span id="job-log-lines">0 ligne</span>
+      <span aria-hidden="true">-</span>
+      <span>recent en bas</span>
+    </div>
+    <div class="system-log-actions">
+      <button class="btn btn-sm" type="button" id="job-log-refresh-toggle" aria-pressed="false">Pause</button>
+      <button class="btn btn-sm" type="button" id="job-log-bottom">Aller en bas</button>
+      <button class="btn btn-sm" type="button" id="job-log-copy">Copier</button>
+    </div>
+  </div>
+  <pre class="log-box log-box-attached" id="job-log" aria-label="Log de la tache">{{ log_text or "En attente de logs..." }}</pre>
+</div>
+
+<script src="/static/js/job-detail.js?v={{ asset_version }}" defer></script>
+{% endblock %}

@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chip, change_chip, commit, when, crumb_sep %}
+{% set first = plan.first_deploy %}
+{% set rq = '&reset_data=1' if reset_data else '' %}
+{% set data_size = plan.data_bytes | filesize %}
+{% block title %}Recap du deploy - {{ app.name }} - NoDock{% endblock %}
+{% block crumbs %}
+  <a href="/">Applications</a>
+  {{ crumb_sep() }}
+  <a href="/apps/{{ app.name }}">{{ app.display_name or app.name }}</a>
+  {{ crumb_sep() }}
+  <span class="here">Deploy</span>
+{% endblock %}
+{% block content %}
+<div class="page-wide" id="deploy-recap" data-data-size="{{ data_size }}">
+  <div class="page-head">
+    <div>
+      <h1>{{ "Premier deploy" if first else "Deployer" }}</h1>
+      <p>{{ app.display_name or app.name }} - verifie ce qui va changer, puis confirme. Rien n'est applique avant ta confirmation.</p>
+    </div>
+    <a class="btn btn-ghost" href="/apps/{{ app.name }}">Annuler</a>
+  </div>
+
+  <div class="recap-stack">
+    {% if stale %}
+      <div class="form-warn" role="status">Le recap a change depuis son ouverture (configuration, variables ou depot). Verifie a nouveau.</div>
+    {% endif %}
+    {% if not plan.ok %}
+      <div class="form-error recap-issue" role="alert">
+        <span>Impossible de lire le depot Git : {{ plan.error }}</span>
+        <a class="btn btn-sm" href="/apps/{{ app.name }}/deploy{{ '?reset_data=1' if reset_data else '' }}">Reessayer</a>
+      </div>
+    {% else %}
+      <div class="card card-flat"><div class="card-b"><strong data-verdict>{{ plan.verdict }}</strong></div></div>
+    {% endif %}
+
+    {% set pf = plan.preflight %}
+    {% if plan.ok and (pf.errors or pf.warnings or pf.infos or plan.missing_suggested or plan.empty_keys) %}
+      <div class="card">
+        <div class="card-h"><h3>Verifications</h3></div>
+        <div class="card-b preflight-list">
+          {% for issue in pf.errors %}
+            <div class="form-error recap-issue"><span>{{ issue.text }}</span>{% if issue.fix_url %}<a class="btn btn-sm" href="{{ issue.fix_url }}">Corriger</a>{% endif %}</div>
+          {% endfor %}
+          {% if plan.missing_suggested %}
+            <div class="form-warn recap-issue"><span>Variables suggerees par .env.example absentes : {{ plan.missing_suggested | join(', ') }}</span><a class="btn btn-sm" href="/apps/{{ app.name }}/env/edit?add={{ plan.missing_suggested | join(',') | urlencode }}&next=deploy{{ rq }}">Ajouter</a></div>
+          {% endif %}
+          {% if plan.empty_keys %}
+            <div class="form-warn recap-issue"><span>Variables vides : {{ plan.empty_keys | join(', ') }}</span><a class="btn btn-sm" href="/apps/{{ app.name }}/env/edit?next=deploy{{ rq }}">Remplir</a></div>
+          {% endif %}
+          {% for issue in pf.warnings %}
+            <div class="form-warn">{{ issue.text }}</div>
+          {% endfor %}
+          {% for issue in pf.infos %}
+            <div class="form-info">{{ issue.text }}</div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-h"><h3>Code</h3>{% if plan.branch %}<span class="sub">branche {{ plan.branch }}</span>{% endif %}</div>
+      <div class="card-b">
+        <div class="recap-sides">
+          <div class="recap-side">
+            <h4>Deploye</h4>
+            {% if state.deployed %}
+              <div>{{ commit(state.deployed.commit_hash, state.deployed.commit_subject) }}</div>
+              <div class="muted">{{ state.deployed.commit_author or '' }} {{ when(state.deployed.commit_date or state.deployed.deployed_at) }}</div>
+            {% else %}
+              <p class="muted">Rien n'est deploye.</p>
+            {% endif %}
+          </div>
+          <div class="recap-arrow" aria-hidden="true">&rarr;</div>
+          <div class="recap-side">
+            <h4>Prochain deploy</h4>
+            {% if plan.target %}
+              <div>{{ commit(plan.target.hash, plan.target.subject) }}</div>
+              <div class="muted">{{ plan.target.author }} {{ when(plan.target.date) }} - branche {{ plan.branch }}</div>
+            {% else %}
+              <p class="muted">-</p>
+            {% endif %}
+          </div>
+        </div>
+        {% if plan.target and state.deployed and state.deployed.commit_hash %}
+          <div style="margin-top:12px">
+            {% if state.deployed.commit_hash == plan.target.hash %}
+              {{ chip('muted', 'Meme commit') }}
+            {% elif plan.history_rewritten %}
+              <div class="form-warn">Le commit deploye n'est pas dans l'historique de {{ plan.branch }} : le code sera remplace par {{ plan.target.short }}.</div>
+            {% elif plan.commits_count %}
+              {{ chip('new', (plan.commits_count ~ ' nouveau commit') if plan.commits_count == 1 else (plan.commits_count ~ ' nouveaux commits')) }}
+              <ul class="recap-list" style="margin-top:8px">
+                {% for item in plan.commits %}<li><code class="mono">{{ item.short }}</code> <span>{{ item.subject }}</span></li>{% endfor %}
+              </ul>
+              {% if plan.commits_more %}<p class="muted" style="margin-top:6px">+{{ plan.commits_more }} autres</p>{% endif %}
+            {% else %}
+              {{ chip('new', 'nouveau') }}
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>Configuration</h3><a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}?tab=config&next=deploy{{ rq }}">Modifier</a></div>
+      <div class="card-b">
+        {% if first %}
+          <div class="kv">
+            {% for row in plan.first_config %}<div class="k">{{ row.label }}</div><div class="v mono">{{ row.value }}</div>{% endfor %}
+          </div>
+        {% elif plan.config_rows %}
+          <table class="diff-table">
+            <thead><tr><th>Reglage</th><th>Deploye</th><th>Prochain deploy</th></tr></thead>
+            <tbody>
+              {% for row in plan.config_rows %}
+                <tr><td data-label="">{{ row.label }}</td><td class="mono" data-label="Deploye : ">{{ row.deployed }}</td><td class="mono" data-label="Prochain deploy : ">{{ row.next }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="muted">Aucune modification de configuration.</p>
+        {% endif %}
+        {% if plan.commands %}
+          <details style="margin-top:12px">
+            <summary>Commandes qui seront lancees</summary>
+            <div class="deploy-command-list" style="margin-top:8px">
+              {% for row in plan.commands %}
+                <div class="deploy-command-row">
+                  <span class="muted">{{ row.label }}</span>
+                  <span>{% if row.command %}<code class="code-inline">{{ row.command }}</code>{% if row.detected %} <span class="muted">(detectee)</span>{% endif %}{% else %}<span class="muted">aucune</span>{% endif %}</span>
+                </div>
+              {% endfor %}
+            </div>
+          </details>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><h3>Variables</h3><a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}/env/edit?next=deploy{{ rq }}">Modifier</a></div>
+      <div class="card-b">
+        {% if first %}
+          {% if plan.env_keys %}
+            <p class="muted" style="margin-bottom:8px">{{ plan.env_keys | length }} variable{{ 's' if plan.env_keys | length > 1 }}</p>
+            <div class="recap-keys">{% for key in plan.env_keys %}<code class="mono">{{ key }}</code>{% endfor %}</div>
+          {% else %}
+            <p class="muted">Aucune variable.</p>
+          {% endif %}
+        {% elif plan.env_rows or plan.env_unchanged %}
+          {% if plan.env_rows %}
+            <ul class="recap-list">
+              {% for row in plan.env_rows %}<li><code class="mono{{ ' is-removed' if row.state == 'removed' }}">{{ row.key }}</code> {{ change_chip(row.state) }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+          {% if plan.env_unchanged %}
+            <details style="margin-top:8px">
+              <summary>{{ plan.env_unchanged | length }} inchangee{{ 's' if plan.env_unchanged | length > 1 }}</summary>
+              <div class="recap-keys" style="margin-top:8px">{% for key in plan.env_unchanged %}<code class="mono">{{ key }}</code>{% endfor %}</div>
+            </details>
+          {% endif %}
+        {% else %}
+          <p class="muted">Aucune variable.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if plan.tool_changes %}
+    <div class="card" id="recap-tools">
+      <div class="card-h"><h3>Outils</h3><span class="sub">installes par aqua</span><a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}?tab=config&next=deploy{{ rq }}#tools">Modifier</a></div>
+      <div class="card-b">
+        <ul class="recap-list">
+          {% for row in plan.tool_changes %}
+            <li>
+              <code class="mono{{ ' is-removed' if row.state == 'removed' }}">{{ row.name }}</code>
+              {% if row.state == 'added' %}{{ chip('new', 'ajoute') }} <span class="mono muted">{{ row.after }}</span>
+              {% elif row.state == 'changed' %}{{ chip('pending', 'version modifiee') }} <span class="mono">{{ row.before }} &rarr; {{ row.after }}</span>
+              {% else %}{{ chip('danger', 'retire') }} <span class="mono muted">{{ row.before }}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-h"><h3>Donnees conservees</h3></div>
+      <div class="card-b">
+        <p data-kept-note style="margin-bottom:8px">Les donnees conservees ne sont pas touchees par ce deploy.</p>
+        {% if plan.kept %}
+          <ul class="recap-list">
+            {% for row in plan.kept %}
+              <li><code class="mono">{{ row.path }}</code>{% if row.size is not none %} <span class="muted">{{ row.size | filesize }}</span>{% endif %} {{ chip('ok' if row.state == 'conserve' else 'pending', row.state) }}<span class="badge badge-failed" data-wipe-tag hidden>sera vide</span></li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted">Aucun fichier conserve.</p>
+        {% endif %}
+        {% if not (first and not plan.data_files and not plan.data_bytes) %}
+          <div class="danger-box" style="margin-top:12px">
+            <label class="check">
+              <input type="checkbox" name="reset_data" value="1" form="deploy-confirm-form" data-reset-data {% if reset_data %}checked{% endif %}>
+              <strong>Effacer les donnees conservees avant le deploy</strong>
+            </label>
+            <p class="muted" style="margin-top:4px; font-size:12.5px">Vide entierement data/ ({{ data_size }}), fichiers conserves compris. Une sauvegarde est creee juste avant.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card card-flat">
+      <div class="card-b">
+        <strong>Securite</strong>
+        {% if first %}
+          <p class="muted">S'il echoue, rien n'est demarre : tu pourras corriger puis relancer.</p>
+        {% else %}
+          <p class="muted">Une sauvegarde est creee avant le deploy.</p>
+          <p class="muted">Si le deploy echoue, la version actuelle est restauree automatiquement.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% set blocked = (not plan.ok) or plan.preflight.blocking %}
+  {% set confirm_label = "Lancer le premier deploy" if first else "Deployer" %}
+  <form class="deploy-confirm-bar" id="deploy-confirm-form" method="post" action="/apps/{{ app.name }}/deploy" data-confirm-label="{{ confirm_label }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="plan_token" value="{{ plan.token }}">
+    <input type="hidden" name="prepared_hash" value="{{ plan.prepared_hash }}">
+    <a class="btn btn-ghost" href="/apps/{{ app.name }}">Annuler</a>
+    <button class="btn {{ 'btn-danger' if reset_data else 'btn-primary' }}" type="submit" data-deploy-submit {% if blocked %}disabled title="Corrige les erreurs ci-dessus"{% endif %}>{{ "Effacer les donnees et deployer" if reset_data else confirm_label }}</button>
+  </form>
+</div>
+<script src="/static/js/deploy-recap.js?v={{ asset_version }}" defer></script>
+{% endblock %}

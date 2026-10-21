@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chip, scope_chip, crumb_sep %}
+{% block title %}nodock.yml - {{ app.name }} - NoDock{% endblock %}
+{% block crumbs %}
+  <a href="/">Applications</a>
+  {{ crumb_sep() }}
+  <a href="/apps/{{ app.name }}">{{ app.display_name or app.name }}</a>
+  {{ crumb_sep() }}
+  <span class="here">nodock.yml</span>
+{% endblock %}
+{% block content %}
+<div class="page-wide" id="config-editor" data-app="{{ app.name }}" data-validate-url="/api/v1/apps/{{ app.name }}/config/validate"
+     data-repo-config-url="/api/v1/apps/{{ app.name }}/repo-config">
+  <div class="page-head">
+    <div>
+      <h1>nodock.yml - Prochain deploy</h1>
+      <p>{{ app.display_name or app.name }} - edition directe du fichier de configuration. Enregistrer ne modifie pas l'app en marche. Les valeurs des variables se modifient dans <a href="/apps/{{ app.name }}/env/edit">Variables</a>. {{ scope_chip('next') }}</p>
+    </div>
+    <a class="btn btn-ghost" href="{{ recap_url if recap_next else back_url }}">{% if recap_next %}Retour au recap{% else %}Retour a l'app{% endif %}</a>
+  </div>
+
+  {% include "_state_bar.html" %}
+
+  {% if error %}
+    <div class="form-error" style="margin-bottom:16px" role="alert">{{ error }}</div>
+  {% endif %}
+  {% if load_error %}
+    <div class="form-error" style="margin-bottom:16px" role="alert">{{ load_error }}</div>
+  {% endif %}
+  {% if load_repo and not load_error %}
+    <div class="form-info" style="margin-bottom:16px" role="status">
+      nodock.yml du depot ({{ load_repo.ref }}) charge dans l'editeur. Rien n'est enregistre tant que tu ne cliques pas Enregistrer.
+      <a class="btn btn-sm" href="/apps/{{ app.name }}/config/edit{% if recap_next %}?next=deploy{% if recap_reset %}&reset_data=1{% endif %}{% endif %}">Revenir au fichier enregistre</a>
+    </div>
+    {% for message in load_repo.warnings or [] %}
+      <div class="form-warn" style="margin-bottom:16px">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="grid-2 config-editor-layout">
+    <form class="card config-edit-card" method="post" action="/apps/{{ app.name }}/config/edit" data-config-edit-form data-dirty-guard>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if recap_next %}<input type="hidden" name="next" value="deploy">{% endif %}
+      {% if recap_reset %}<input type="hidden" name="reset_data" value="1">{% endif %}
+      <button type="submit" name="action" value="save" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden">Enregistrer</button>
+      <div class="card-h" style="flex-wrap:wrap">
+        <div>
+          <h3>nodock.yml</h3>
+          <span class="sub mono">{{ config_path }}</span>
+        </div>
+      </div>
+      <div class="card-b form-section">
+        <div class="field">
+          <label class="field-label" for="nodock-config-text">Configuration du prochain deploy</label>
+          <textarea class="textarea mono config-yaml-textarea config-yaml-editor" id="nodock-config-text" name="nodock_config_text" rows="30" spellcheck="false" data-config-text>{{ config_text }}</textarea>
+          <span class="field-hint">Depot Git, langage, commandes, port, fichiers conserves, outils. Les valeurs des variables restent dans le fichier <code class="code-inline">{{ state.prepared_config.env_file }}</code>.</span>
+        </div>
+      </div>
+      <div class="card-b config-editor-actions">
+        {% if recap_next %}
+          <a class="btn btn-ghost" href="{{ recap_url }}">Retour au recap</a>
+          <button class="btn btn-primary" type="submit" name="action" value="save">Enregistrer et revenir au recap</button>
+        {% else %}
+          <a class="btn btn-ghost" href="{{ back_url }}">Annuler</a>
+          <button class="btn" type="submit" name="action" value="save">Enregistrer</button>
+          <button class="btn" type="button" data-normalize-config>Verifier et normaliser</button>
+          <button class="btn btn-primary" type="submit" name="action" value="deploy">Enregistrer et deployer</button>
+        {% endif %}
+      </div>
+    </form>
+
+    <div class="config-side-stack">
+      <div class="card">
+        <div class="card-h">
+          <h3>Verification</h3>
+          <span class="sub" data-config-validation-state>verification...</span>
+        </div>
+        <div class="card-b">
+          <div class="config-validation-box" data-config-validation-box>Verification en cours...</div>
+          <div class="config-warning-list" data-config-warning-list></div>
+          <div class="form-warn hidden" data-config-reformat style="margin-top:10px">A l'enregistrement, NoDock reformate ce fichier (commentaires et cles inconnues supprimes).</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">
+          <h3>Changements non enregistres</h3>
+        </div>
+        <div class="card-b">
+          <pre class="config-diff"><code data-config-diff>{{ initial_diff or "Aucun changement." }}</code></pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">
+          <h3>Ecart avec la version deployee</h3>
+        </div>
+        <div class="card-b">
+          {% if state.is_draft %}
+            <p class="muted" style="font-size:13px;margin:0">Rien n'est deploye.</p>
+          {% elif state.pending.config_changes %}
+            <div class="tbl-wrap">
+              <table class="tbl diff-table">
+                <thead><tr><th>Champ</th><th>Deploye</th><th>Prochain deploy</th></tr></thead>
+                <tbody>
+                  {% for key, label, deployed, prepared in state.pending.config_changes %}
+                    <tr>
+                      <td data-label="Champ">{{ label }}</td>
+                      <td data-label="Deploye" class="mono">{{ deployed }}</td>
+                      <td data-label="Prochain deploy" class="mono">{{ prepared }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            {{ chip('ok', 'Identique au deploye') }}
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card" data-repo-config-card>
+        <div class="card-h">
+          <h3>nodock.yml du depot</h3>
+          <span class="sub mono" data-repo-config-ref></span>
+        </div>
+        <div class="card-b">
+          <p class="muted" style="font-size:13px;margin:0 0 10px" data-repo-config-status>Lecture du depot...</p>
+          <div class="btn-row hidden" data-repo-config-actions>
+            <button class="btn btn-sm" type="button" data-repo-config-copy>Copier dans l'editeur</button>
+          </div>
+          <details class="config-repo-details hidden" data-repo-config-details style="margin-top:10px">
+            <summary>Voir le fichier</summary>
+            <div class="config-example" style="margin-top:10px">
+              <pre><code data-repo-config-text></code></pre>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/static/js/config-editor.js?v={{ asset_version }}" defer></script>
+{% endblock %}

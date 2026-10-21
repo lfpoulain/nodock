@@ -1,0 +1,235 @@
+{#- Configuration tab (U4). Reads `app`, `state`, `csrf_token` and `tab_config` (see ConfigRoutes._config_tab_context). -#}
+{% from "_macros.html" import scope_chip %}
+{% set tc = tab_config %}
+{% set f = tc.form %}
+{% set recap_qs = ('?next=deploy' ~ ('&reset_data=1' if tc.recap_reset else '')) if tc.recap_next else '' %}
+{% macro modified(key) -%}
+{%- if tc.changes.get(key) is not none -%}
+<span class="chip chip-pending" title="Valeur actuellement deployee">modifie - deploye : {{ tc.changes[key] | truncate(60) }}</span>
+{%- endif -%}
+{%- endmacro %}
+<style>
+  .seg-links label { display: inline-block; padding: 6px 12px; color: var(--text-2); font-size: 13px; cursor: pointer; }
+  .seg-links label + label { border-left: 1px solid var(--border-2); }
+  .seg-links label:hover { background: var(--surface); color: var(--text); }
+  .seg-links label.active { background: var(--surface-2); color: var(--text); font-weight: 650; }
+  .seg-links input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg-links label:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .config-section + .config-section { border-top: 1px solid var(--border); }
+  .config-section h4 { margin: 0 0 4px; font-size: 14px; }
+  .field-label .chip { margin-left: 6px; font-weight: 600; }
+</style>
+  <section class="tab-panel" id="panel-config">
+    {% if tc.recap_next %}
+      <div class="form-info" style="margin-bottom:16px">
+        Tu modifies le prochain deploy depuis le recap.
+        <a class="btn btn-sm" href="{{ tc.recap_url }}">Retour au recap</a>
+      </div>
+    {% endif %}
+    {% if tc.settings_message %}
+      <div class="form-success" style="margin-bottom:16px">{{ tc.settings_message }}</div>
+    {% endif %}
+    {% if tc.settings_error %}
+      <div class="form-error" style="margin-bottom:16px">{{ tc.settings_error }}</div>
+    {% endif %}
+    {% if tc.form_error %}
+      <div class="form-error" style="margin-bottom:16px" role="alert">{{ tc.form_error }}</div>
+    {% endif %}
+
+    <form class="card settings-form" id="config-form" style="margin-bottom:18px" method="post" action="/apps/{{ app.name }}/settings" data-dirty-guard
+          data-package-managers='{{ tc.package_managers | tojson }}' data-runtime-versions='{{ tc.runtime_versions | tojson }}'
+          data-branches-url="/api/v1/git/branches">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="config_form" value="1">
+      {% if tc.recap_next %}<input type="hidden" name="next" value="deploy">{% endif %}
+      {% if tc.recap_reset %}<input type="hidden" name="reset_data" value="1">{% endif %}
+      <button type="submit" name="action" value="save" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden">Enregistrer</button>
+      <div class="card-h" style="flex-wrap:wrap">
+        <h3>Prochain deploy</h3>
+        {{ scope_chip('next') }}
+        <div class="spacer"></div>
+        <a class="btn btn-sm" href="/apps/{{ app.name }}/config/edit{{ recap_qs }}">Modifier en YAML</a>
+      </div>
+
+      <div class="card-b form-section config-section" id="source">
+        <h4>Depot Git</h4>
+        <div class="field">
+          <label class="field-label" for="settings-source-url">URL du depot {{ modified('source_url') }}</label>
+          <input class="input mono" id="settings-source-url" name="source_url" value="{{ f.source_url }}" required autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="field-label" for="settings-source-branch">Branche {{ modified('source_branch') }}</label>
+          <input class="input mono" id="settings-source-branch" name="source_branch" value="{{ f.source_branch }}" list="settings-branch-list" placeholder="auto (branche par defaut du depot)" autocomplete="off">
+          <datalist id="settings-branch-list"></datalist>
+          <span class="field-hint">Applique au prochain deploy.</span>
+        </div>
+      </div>
+
+      <div class="card-b form-section config-section">
+        <h4>Lancement</h4>
+        <div class="field">
+          <div class="field-label" id="settings-runtime-label">Langage {{ modified('runtime_type') }}</div>
+          <div class="seg-links" role="radiogroup" aria-labelledby="settings-runtime-label" data-runtime-seg>
+            {% for value, label in tc.runtimes %}
+              <label class="{% if f.runtime_type == value %}active{% endif %}"><input type="radio" name="runtime_type" value="{{ value }}" {% if f.runtime_type == value %}checked{% endif %}>{{ label }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="field">
+          {% set choices = tc.runtime_versions[tc.version_runtime] %}
+          <label class="field-label" for="settings-runtime-version"><span data-version-label>{{ tc.version_label }}</span> {{ modified('runtime_version') }}</label>
+          <select class="input runtime-version-select" id="settings-runtime-version" name="runtime_version">
+            <option value="" {% if not f.runtime_version %}selected{% endif %}>{{ choices.auto }}</option>
+            {% if tc.version_missing %}<option value="{{ f.runtime_version }}" selected>{{ f.runtime_version }} - non installee</option>{% endif %}
+            {% for option in choices.options %}
+              <option value="{{ option.value }}" {% if f.runtime_version == option.value %}selected{% endif %}>{{ option.label }}</option>
+            {% endfor %}
+          </select>
+          <span class="field-hint"><a href="/settings/runtimes">Gerer les versions</a></span>
+          {% if tc.version_missing %}
+            <div class="form-error" role="alert">La version {{ f.runtime_version }} n'est pas installee. Choisis une version installee ou installe celle-ci dans <a href="/settings/runtimes">Python et Node</a>.</div>
+          {% endif %}
+        </div>
+        <div class="field" id="start">
+          <label class="field-label" for="settings-start-command">Commande de demarrage {{ modified('start_command') }}</label>
+          <textarea class="textarea mono" id="settings-start-command" name="start_command" rows="2" placeholder="{{ tc.detected.start_command or 'node server.js' }}">{{ f.start_command }}</textarea>
+          <span class="field-hint">
+            {% if tc.detected.start_command %}Vide = commande detectee : <code class="code-inline">{{ tc.detected.start_command }}</code>.
+            {% elif state.is_draft %}Vide = commande detectee au premier deploy.
+            {% else %}Aucune commande detectee : renseigne la commande qui lance ton app.{% endif %}
+            <code class="code-inline">$PORT</code> est remplace par le port de l'app.
+          </span>
+        </div>
+        <div class="field" id="run-mode">
+          <label class="field-label" for="settings-run-mode">Type d'execution {{ modified('run_mode') }}</label>
+          <select class="input" id="settings-run-mode" name="run_mode" data-run-mode>
+            {% for value, label in tc.run_modes %}
+              <option value="{{ value }}" {% if f.run_mode == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <span class="field-hint">Service : l'app doit rester en marche. Une fois / Planifie : un script qui se termine, sans redemarrage en boucle.</span>
+        </div>
+        <div class="field{% if f.run_mode != 'cron' %} hidden{% endif %}" id="cron-field" data-cron-field>
+          <label class="field-label" for="settings-cron">Planification {{ modified('cron') }}</label>
+          <input class="input mono" id="settings-cron" name="cron" value="{{ f.cron }}" placeholder="*/15 * * * *" autocomplete="off" spellcheck="false">
+          <span class="field-hint">5 champs : minute heure jour-du-mois mois jour-de-la-semaine. Ex. <code class="code-inline">0 3 * * *</code> = chaque nuit a 3 h (heure du serveur).</span>
+        </div>
+        <div class="field" id="port">
+          <label class="field-label" for="settings-port">Port {{ modified('port') }}</label>
+          <input class="input mono" id="settings-port" name="port" inputmode="numeric" placeholder="Auto" value="{{ f.port }}">
+          <span class="field-hint">Vide = automatique{% if tc.deployed_port %} (le port actuel est garde). Port actuel : {{ tc.deployed_port }}{% endif %}.</span>
+        </div>
+        <div class="field">
+          <div class="field-label">Fichiers conserves</div>
+          <p class="muted" style="font-size:13px;margin:0">{{ tc.kept_count }} chemin(s) - <a href="/apps/{{ app.name }}?tab=files">Gerer dans Fichiers</a> (applique immediatement)</p>
+        </div>
+      </div>
+
+      {% set ns = namespace(open=false) %}
+      {% if f.package_manager or f.install_command or f.build_command or f.migrate_command or f.start_processes or tc.form_error %}{% set ns.open = true %}{% endif %}
+      {% for key in ['package_manager', 'install_command', 'build_command', 'migrate_command', 'start_processes'] %}
+        {% if tc.changes.get(key) is not none %}{% set ns.open = true %}{% endif %}
+      {% endfor %}
+      <div class="card-b config-section">
+        <details id="advanced" {% if ns.open %}open{% endif %}>
+          <summary><strong>Options avancees</strong></summary>
+          <div class="form-section" style="margin-top:14px">
+            {% set managers = tc.package_managers.get(f.runtime_type) if tc.package_managers.get(f.runtime_type) is not none else tc.package_managers['auto'] %}
+            <div class="field package-manager-field {% if f.install_command %}field-disabled{% endif %}" id="settings-package-manager-field">
+              <label class="field-label" for="settings-package-manager">Gestionnaire de paquets {{ modified('package_manager') }}</label>
+              <select class="input" id="settings-package-manager" name="package_manager" {% if f.install_command %}disabled{% endif %}>
+                <option value="" {% if not f.package_manager %}selected{% endif %}>Auto</option>
+                {% for value in managers %}
+                  <option value="{{ value }}" {% if f.package_manager == value %}selected{% endif %}>{{ value }}</option>
+                {% endfor %}
+              </select>
+              <span class="field-hint" id="settings-package-manager-hint">{% if f.install_command %}Ignore : une commande d'installation est renseignee.{% else %}Utilise tant que la commande d'installation est vide.{% endif %}</span>
+            </div>
+            <div class="field">
+              <label class="field-label" for="settings-install-command">Commande d'installation {{ modified('install_command') }}</label>
+              <textarea class="textarea mono" id="settings-install-command" name="install_command" rows="2" placeholder="{{ tc.detected.install_command or 'pip install -r requirements.txt' }}">{{ f.install_command }}</textarea>
+              <span class="field-hint">Vide = automatique.</span>
+            </div>
+            <div class="field">
+              <label class="field-label" for="settings-build-command">Commande de build {{ modified('build_command') }}</label>
+              <textarea class="textarea mono" id="settings-build-command" name="build_command" rows="2" placeholder="{{ tc.detected.build_command or 'npm run build' }}">{{ f.build_command }}</textarea>
+              <span class="field-hint">Optionnelle. Lancee apres l'installation.</span>
+            </div>
+            <div class="field">
+              <label class="field-label" for="settings-migrate-command">Commande avant demarrage {{ modified('migrate_command') }}</label>
+              <textarea class="textarea mono" id="settings-migrate-command" name="migrate_command" rows="2" placeholder="python manage.py migrate">{{ f.migrate_command }}</textarea>
+              <span class="field-hint">Optionnelle. Lancee juste avant le demarrage (ex. migrations).</span>
+            </div>
+            <div class="field">
+              <div class="field-label-row">
+                <label class="field-label">Processus supplementaires {{ modified('start_processes') }}</label>
+                <button class="btn btn-sm" type="button" data-add-start-process>+ Ajouter un processus</button>
+              </div>
+              <div class="start-process-list" data-start-process-list>
+                {% for process in f.start_processes %}
+                  <div class="start-process-row">
+                    <input class="input mono" name="start_process_name" placeholder="worker" value="{{ process.name }}">
+                    <textarea class="textarea mono" name="start_process_command" rows="2" placeholder="node worker.js">{{ process.command }}</textarea>
+                    <button class="btn btn-sm" type="button" data-remove-start-process>Retirer</button>
+                  </div>
+                {% endfor %}
+              </div>
+              <span class="field-hint">Un processus de plus par ligne (worker, planificateur...).</span>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="card-b" style="border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+        {% if tc.recap_next %}
+          <a class="btn btn-ghost" href="{{ tc.recap_url }}">Retour au recap</a>
+          <button class="btn btn-primary" type="submit" name="action" value="save">Enregistrer et revenir au recap</button>
+        {% else %}
+          <button class="btn btn-ghost" type="reset">Annuler</button>
+          <button class="btn" type="submit" name="action" value="save">Enregistrer</button>
+          <button class="btn btn-primary" type="submit" name="action" value="deploy">Enregistrer et deployer</button>
+        {% endif %}
+      </div>
+    </form>
+
+    {% include "app_detail/_tools.html" %}
+
+    <form class="card settings-form" id="address" style="margin-bottom:18px" method="post" action="/apps/{{ app.name }}/address" data-dirty-guard>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="card-h" style="flex-wrap:wrap">
+        <h3>Nom et adresse</h3>
+        {{ scope_chip('now') }}
+      </div>
+      <div class="card-b form-section">
+        <div class="field">
+          <label class="field-label" for="settings-display-name">Nom affiche</label>
+          <input class="input" id="settings-display-name" name="display_name" value="{{ tc.display_name_value }}">
+          <span class="field-hint">Nom visible dans NoDock.</span>
+        </div>
+        {% if tc.has_url_template %}
+          <div class="field">
+            <label class="field-label" for="settings-subdomain">Sous-domaine</label>
+            <input class="input mono" id="settings-subdomain" name="subdomain" value="{{ tc.subdomain }}" placeholder="{{ tc.subdomain_default }}" maxlength="63" pattern="[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?">
+            <span class="field-hint">Vide = {{ tc.subdomain_default }}.</span>
+          </div>
+        {% endif %}
+        <div class="kv">
+          <div class="k">Adresse</div><div class="v">{% if tc.address_links.public %}<a class="mono" href="{{ tc.address_links.public }}" target="_blank" rel="noreferrer">{{ tc.address_links.public }}</a>{% else %}Disponible apres le premier deploy{% endif %}</div>
+          <div class="k">IP:port</div><div class="v">{% if tc.address_links.direct %}<a class="mono" href="{{ tc.address_links.direct }}" target="_blank" rel="noreferrer">{{ tc.address_links.direct }}</a>{% else %}Disponible apres le premier deploy{% endif %}</div>
+        </div>
+        {% if not tc.has_url_template %}<p class="field-hint">Pour ouvrir les apps par sous-domaine, configure une adresse dans <a href="/settings">Parametres</a>.</p>{% endif %}
+        <div class="btn-row"><button class="btn btn-primary" type="submit">Enregistrer</button></div>
+      </div>
+    </form>
+
+    <div class="card" id="repo-config-card" style="margin-bottom:18px" data-repo-config-url="{{ tc.repo_config_url }}"
+         data-import-url="/apps/{{ app.name }}/config/edit?load=repo{{ ('&next=deploy' ~ ('&reset_data=1' if tc.recap_reset else '')) if tc.recap_next else '' }}">
+      <div class="card-h"><h3>nodock.yml du depot</h3></div>
+      <div class="card-b form-section">
+        <p class="muted" style="font-size:13px;margin:0" data-repo-config-text>Lecture du nodock.yml du depot...</p>
+        <div class="btn-row"><a class="btn btn-sm hidden" data-repo-config-import href="/apps/{{ app.name }}/config/edit?load=repo">Comparer et importer</a></div>
+      </div>
+    </div>
+
+    {% include "app_detail/_danger.html" %}
+  </section>

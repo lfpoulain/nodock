@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chip, change_chip, scope_chip, crumb_sep %}
+{% block title %}Variables - {{ app.name }} - NoDock{% endblock %}
+{% block crumbs %}
+  <a href="/">Applications</a>
+  {{ crumb_sep() }}
+  <a href="/apps/{{ app.name }}">{{ app.display_name or app.name }}</a>
+  {{ crumb_sep() }}
+  <span class="here">Variables</span>
+{% endblock %}
+{% macro env_row(row) -%}
+<div class="env-var-row" data-env-row data-state="{{ row.state or '' }}" data-initial-value="{{ row.value or '' }}"{% if row.focus %} data-focus{% endif %}>
+  <div class="field env-key-field">
+    <input class="input mono" name="env_key" placeholder="API_KEY" value="{{ row.key }}" aria-label="Nom" data-env-key autocomplete="off" spellcheck="false"{% if row.error %} aria-invalid="true" style="border-color:var(--red)"{% endif %}>
+    <span class="field-hint" data-row-error style="color:var(--red)"{% if not row.error %} hidden{% endif %}>{{ row.error or '' }}</span>
+    {% if row.note %}<span class="field-hint" data-row-note>{{ row.note }}</span>{% endif %}
+  </div>
+  <div class="field env-value-field">
+    <div class="row gap-2">
+      <input class="input mono" name="env_value" type="{{ 'password' if row.secret else 'text' }}" value="{{ row.value or '' }}" placeholder="Valeur" aria-label="Valeur" data-env-value autocomplete="off" spellcheck="false" style="flex:1;min-width:0">
+      <button class="btn btn-ghost btn-sm" type="button" data-env-reveal{% if not row.secret %} hidden{% endif %}>Afficher</button>
+    </div>
+  </div>
+  <div class="env-state" data-env-state>
+    {% if row.state %}{{ change_chip(row.state) }}{% endif %}
+    {% if row.suggested %}{{ chip('pending', 'a verifier') }}{% endif %}
+    {% if not row.value %}{{ chip('pending', 'vide') }}{% endif %}
+  </div>
+  <div class="env-action-field">
+    <button class="btn btn-sm" type="button" data-remove-env-row>Retirer</button>
+    <span class="env-removed-note" data-removed-note hidden>{{ chip('danger', 'sera supprime') }} <button class="btn btn-ghost btn-sm" type="button" data-undo-env-row>Annuler</button></span>
+  </div>
+</div>
+{%- endmacro %}
+{% block content %}
+<style>
+  .env-var-row { grid-template-columns: minmax(150px, 1fr) minmax(200px, 1.6fr) minmax(80px, auto) auto; }
+  .env-var-row.is-removed { opacity: .65; }
+  .env-var-row.is-removed .input { text-decoration: line-through; }
+  .env-state { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 34px; }
+  .env-action-field { gap: 6px; align-items: center; flex-wrap: wrap; }
+</style>
+<div class="page-wide" id="env-editor" data-app="{{ app.name }}"
+     data-deployed-keys='{{ deployed_keys | tojson }}' data-has-deployed="{{ 1 if state.deployed else 0 }}">
+  <div class="page-head">
+    <div>
+      <h1>Variables du prochain deploy</h1>
+      <p>{{ app.display_name or app.name }} - fichier <code class="code-inline">{{ env_file }}</code> (hors du depot). Enregistrer ne modifie pas l'app en marche. {{ scope_chip('next') }}</p>
+    </div>
+    <div class="btn-row">
+      {% if recap_next %}
+        <a class="btn btn-ghost" href="{{ recap_url }}">Retour au recap</a>
+      {% else %}
+        <a class="btn btn-ghost" href="/apps/{{ app.name }}?tab=variables">Retour a l'app</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% include "_state_bar.html" %}
+
+  {% if error %}
+    <div class="form-error" style="margin-bottom:16px" role="alert" data-env-error>{{ error }}</div>
+  {% endif %}
+
+  {% if env_suggestions %}
+    <div class="card" style="margin-bottom:16px" data-env-suggestions>
+      <div class="card-h" style="flex-wrap:wrap">
+        <h3>Suggerees par .env.example</h3>
+        <div class="spacer"></div>
+        <button class="btn btn-sm" type="button" data-add-all-suggestions>Tout ajouter</button>
+      </div>
+      <div class="card-b">
+        <p class="field-hint" style="margin-bottom:10px">Ces cles sont dans le .env.example du depot mais pas dans tes variables. Rien n'est ajoute sans ton accord.</p>
+        <div class="btn-row" style="flex-wrap:wrap" data-suggestion-list>
+          {% for item in env_suggestions %}
+            <button class="btn btn-sm" type="button" data-suggestion-key="{{ item.key }}" data-suggestion-value="{{ item.value }}">+ {{ item.key }}</button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <form class="card env-config-card" method="post" action="/apps/{{ app.name }}/env/edit" id="env-editor-form" data-dirty-guard>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if recap_next %}<input type="hidden" name="next" value="deploy">{% endif %}
+    {% if recap_reset %}<input type="hidden" name="reset_data" value="1">{% endif %}
+    <button type="submit" name="action" value="save" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden">Enregistrer</button>
+
+    <div class="card-h env-editor-head" style="flex-wrap:wrap">
+      <h3><span data-env-count>{{ env_rows | length }}</span> variables</h3>
+      <div class="spacer"></div>
+      {% if global_keys %}
+        <select class="input" style="width:auto;max-width:260px" aria-label="Inserer une valeur partagee" data-shared-select>
+          <option value="">Inserer une valeur partagee...</option>
+          {% for key in global_keys %}<option value="{{ key }}">{{ key }}</option>{% endfor %}
+        </select>
+      {% endif %}
+      <button class="btn btn-sm" type="button" data-add-env-row>Ajouter une variable</button>
+    </div>
+    <div class="card-b">
+      <div class="env-row-list" data-env-row-list>
+        {% for row in env_rows %}{{ env_row(row) }}{% endfor %}
+      </div>
+      <p class="field-hint" style="margin-top:12px" data-env-empty {% if env_rows %}hidden{% endif %}>Aucune variable. Ajoute-en si ton app en a besoin (cle API, adresse de base de donnees...).</p>
+      <p class="field-hint" style="margin-top:12px">Une variable retiree de cette liste est supprimee du prochain deploy. Les variables partagees sont copiees : elles ne suivent pas les changements de Parametres.</p>
+    </div>
+
+    <div class="card-b" style="border-top:1px solid var(--border)">
+      <details {% if paste_text %}open{% endif %}>
+        <summary><strong>Coller un fichier .env</strong></summary>
+        <div class="field" style="margin-top:10px">
+          <textarea class="textarea mono" name="env_paste" rows="6" spellcheck="false" placeholder="API_KEY=..." aria-label="Fichier .env a coller">{{ paste_text }}</textarea>
+          <span class="field-hint">Les lignes collees sont ajoutees, ou remplacent les cles existantes, a l'enregistrement.</span>
+        </div>
+      </details>
+    </div>
+
+    <div class="card-b" style="border-top:1px solid var(--border)">
+      <details>
+        <summary><strong>Variables fournies par NoDock</strong></summary>
+        <div class="kv" style="margin-top:10px">
+          {% for item in nodock_values %}
+            <div class="k mono">{{ item.key }}</div>
+            <div class="v"><span class="mono">{{ item.value }}</span>{% if item.pending %} {{ chip('pending', 'au prochain deploy : ' ~ item.pending) }}{% endif %}{% if item.hint %}<div class="field-hint">{{ item.hint }}</div>{% endif %}</div>
+          {% endfor %}
+        </div>
+        <p class="field-hint" style="margin-top:10px">Ajoutees automatiquement ; elles ne peuvent pas etre remplacees.</p>
+      </details>
+    </div>
+
+    <div class="card-b" style="border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+      {% if recap_next %}
+        <a class="btn btn-ghost" href="{{ recap_url }}">Retour au recap</a>
+        <button class="btn btn-primary" type="submit" name="action" value="save">Enregistrer et revenir au recap</button>
+      {% else %}
+        <a class="btn btn-ghost" href="{{ back_url }}">Annuler</a>
+        <button class="btn" type="submit" name="action" value="save">Enregistrer</button>
+        <button class="btn btn-primary" type="submit" name="action" value="deploy">Enregistrer et deployer</button>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<template id="env-row-template">{{ env_row({'key': '', 'value': '', 'state': '', 'error': '', 'secret': false}) }}</template>
+<script src="/static/js/env-editor.js?v={{ asset_version }}" defer></script>
+{% endblock %}

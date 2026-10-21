@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import commit, when, crumb_sep %}
+{% block title %}Logs - {{ app.name }} - NoDock{% endblock %}
+{% block crumbs %}
+  <a href="/">Applications</a>
+  {{ crumb_sep() }}
+  <a href="/apps/{{ app.name }}">{{ app.display_name or app.name }}</a>
+  {{ crumb_sep() }}
+  <span class="here">Logs</span>
+{% endblock %}
+{% block content %}
+<div class="page-wide">
+  <div class="page-head">
+    <div>
+      <h1>Logs</h1>
+      <p>
+        <span class="mono">{{ app.display_name or app.name }}</span> -
+        {% if state.deployed %}sortie de la version deployee (commit {{ commit(state.deployed.commit_hash) }}, deployee le {{ when(state.deployed.deployed_at) }})
+        {% else %}jamais deploye{% endif %}
+      </p>
+    </div>
+  </div>
+
+  {% include "_state_bar.html" %}
+
+  {% if state.is_draft %}
+  <div class="card card-flat">
+    <div class="card-b" style="text-align:center">
+      <p class="muted" style="margin-bottom:14px">L'app n'a jamais ete deployee : pas encore de logs.</p>
+      <a class="btn btn-primary" href="/apps/{{ app.name }}/deploy">Deployer</a>
+    </div>
+  </div>
+  {% else %}
+  <div class="system-log-controls" style="justify-items:stretch;margin-bottom:12px">
+    <div class="row" style="justify-content:space-between;gap:12px;flex-wrap:wrap">
+      <div class="seg-links" aria-label="Flux de logs">
+        <a href="/apps/{{ app.name }}/logs?stream=stderr"{% if stream == 'stderr' %} class="active"{% endif %}>Erreurs (stderr)</a>
+        <a href="/apps/{{ app.name }}/logs?stream=stdout"{% if stream == 'stdout' %} class="active"{% endif %}>Sortie (stdout)</a>
+        <a href="/apps/{{ app.name }}/logs?stream=combined"{% if stream == 'combined' %} class="active"{% endif %}>Tout (stdout puis stderr)</a>
+      </div>
+      <div class="system-log-actions">
+        <button class="btn btn-sm" type="button" id="log-copy">Copier</button>
+        <button class="btn btn-sm" type="button" id="log-refresh-toggle" aria-pressed="false">Pause</button>
+        <button class="btn btn-sm" type="button" id="log-bottom">Aller en bas</button>
+        {% if state.last_deploy and state.last_deploy.job_id %}<a class="btn btn-sm" href="/jobs/{{ state.last_deploy.job_id }}">Log du dernier deploy</a>{% endif %}
+        <a class="btn btn-sm" href="/apps/{{ app.name }}">Retour a l'app</a>
+      </div>
+    </div>
+    <p class="muted" style="font-size:12.5px"><span id="log-lines">0 ligne</span> - recent en bas. Les erreurs d'installation ou de build sont dans le log du deploy.</p>
+  </div>
+
+  <section class="system-log-viewer" aria-label="Logs {{ app.display_name or app.name }}">
+    <div class="system-log-output" id="log-output" role="log" aria-live="polite"></div>
+  </section>
+  <div id="log-page" data-raw-url="/apps/{{ app.name }}/logs/raw?stream={{ stream }}" hidden></div>
+  <script type="application/json" id="log-initial">{{ (log_text or "Aucun log pour le moment.") | tojson }}</script>
+  <script src="/static/js/log-page.js?v={{ asset_version }}" defer></script>
+  {% endif %}
+</div>
+{% endblock %}

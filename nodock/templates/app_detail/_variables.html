@@ -1,0 +1,91 @@
+{#- Variables tab (U4). Reads `app`, `state` and `tab_variables` (see ConfigRoutes._variables_tab_context). -#}
+{% from "_macros.html" import masked, change_chip, chip %}
+{% set tv = tab_variables %}
+  <section class="tab-panel" id="panel-variables">
+    {% if tv.env_message %}
+      <div class="form-success" style="margin-bottom:16px">{{ tv.env_message }}</div>
+    {% endif %}
+    <div class="card" style="margin-bottom:18px">
+      <div class="card-h" style="flex-wrap:wrap">
+        <h3>Variables</h3>
+        <span class="sub">Prochain deploy : {{ tv.prepared_count }}{% if not state.is_draft %} - Deploye : {{ tv.deployed_count }}{% endif %}</span>
+        {% if tv.counts.added %}{{ chip('new', tv.counts.added ~ ' nouveau') }}{% endif %}
+        {% if tv.counts.changed %}{{ chip('pending', tv.counts.changed ~ ' modifie') }}{% endif %}
+        {% if tv.counts.removed %}{{ chip('danger', tv.counts.removed ~ ' supprime') }}{% endif %}
+        <div class="spacer"></div>
+        <a class="btn btn-sm btn-primary" href="/apps/{{ app.name }}/env/edit">Modifier les variables</a>
+      </div>
+      <div class="card-b">
+        {% if tv.rows %}
+          {% if state.is_draft %}
+            <p class="muted" style="font-size:13px;margin-bottom:12px">Rien n'est deploye : ces variables seront utilisees au premier deploy.</p>
+          {% endif %}
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>Nom</th>
+                  <th>Valeur</th>
+                  {% if not state.is_draft %}<th>Etat</th>{% endif %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in tv.rows %}
+                  <tr {% if row.state == 'removed' %}class="is-removed" title="Sera retiree au prochain deploy"{% endif %}>
+                    <td class="mono">{{ row.key }}</td>
+                    <td style="font-size:12px;overflow-wrap:anywhere">{% if row.state == 'removed' %}-{% else %}{{ masked(row.value) }}{% endif %}</td>
+                    {% if not state.is_draft %}<td>{{ change_chip(row.state) }}</td>{% endif %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="muted" style="font-size:13px">Aucune variable. Ajoute-en si ton app en a besoin (cle API, adresse de base de donnees...).</p>
+          <a class="btn btn-sm" href="/apps/{{ app.name }}/env/edit">Ajouter une variable</a>
+        {% endif %}
+        <p class="field-hint" style="margin-top:12px">Stockees hors du depot dans <code class="code-inline">{{ tv.env_file_path }}</code>. Injectees dans l'app au deploy.</p>
+      </div>
+    </div>
+
+    {% if tv.suggestions %}
+      <div class="card" style="margin-bottom:18px">
+        <div class="card-h" style="flex-wrap:wrap">
+          <h3>Suggerees par .env.example</h3>
+          <div class="spacer"></div>
+          <a class="btn btn-sm" href="/apps/{{ app.name }}/env/edit?add=all">Tout ajouter</a>
+        </div>
+        <div class="card-b">
+          <p class="muted" style="font-size:13px;margin-bottom:12px">Ces cles sont dans le .env.example du depot mais pas dans tes variables. Rien n'est ajoute sans ton accord.</p>
+          <div class="storage-path-list">
+            {% for key, value in tv.suggestions %}
+              <div class="storage-path-row">
+                <div>
+                  <div class="mono storage-path-name">{{ key }}</div>
+                  <div class="storage-path-source mono">{{ value | truncate(80) if value else '(vide)' }}</div>
+                </div>
+                <a class="btn btn-sm" href="/apps/{{ app.name }}/env/edit?add={{ key | urlencode }}">Ajouter</a>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+    <details class="card" style="padding:0">
+      <summary class="card-h" style="cursor:pointer"><h3>Variables fournies par NoDock</h3></summary>
+      <div class="card-b">
+        <div class="kv">
+          {% for item in tv.nodock_values %}
+            <div class="k mono">{{ item.key }}</div>
+            <div class="v">
+              <span class="mono">{{ item.value }}</span>
+              {% if item.pending %}{{ chip('pending', 'au prochain deploy : ' ~ item.pending) }}{% endif %}
+              {% if item.hint %}<div class="field-hint">{{ item.hint }}</div>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+        <p class="field-hint" style="margin-top:12px">Ajoutees automatiquement ; elles ne peuvent pas etre remplacees.</p>
+      </div>
+    </details>
+  </section>
