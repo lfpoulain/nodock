@@ -37,10 +37,18 @@
         {% endfor %}
       </div>
     </div>
+    {#- What each kind of file becomes at the next deploy: the same tags mark the explorer rows. -#}
     {% if tf.root == 'data' %}
-      <div class="form-info" style="margin-bottom:16px">Ces fichiers survivent aux deploys. L'app y accede via les fichiers conserves ou via NODOCK_APP_DATA.</div>
+      <div class="files-legend">
+        <p><span class="chip chip-data">conserve</span> Ces fichiers survivent aux deploys : ce sont les fichiers conserves (lies dans le dossier de l'app) et ce que l'app ecrit dans NODOCK_APP_DATA. Lecture seule ici.</p>
+      </div>
     {% elif tf.deployed_commit %}
-      <div class="form-warn" style="margin-bottom:16px">Ce code vient du depot Git (commit {{ tf.deployed_commit[:7] }}). Toute modification ici est temporaire : elle sera remplacee au prochain deploy. Pour garder un fichier entre les deploys, utilise Conserver.</div>
+      <div class="files-legend">
+        <p>C'est le dossier dans lequel tourne l'app. Il contient deux sortes de fichiers :</p>
+        <p><span class="chip chip-repo">depot</span> <strong>Fichiers du depot Git</strong> (commit {{ tf.deployed_commit[:7] }}) : remplaces a chaque deploy. Une modification ici est temporaire, sauf si tu conserves le fichier.</p>
+        <p><span class="chip chip-data">conserve</span> <strong>Fichiers conserves</strong> : des liens vers data/. Ils sont gardes entre les deploys : une modification ici est permanente.</p>
+        <p class="muted">Le .env est genere par NoDock a chaque deploy, depuis l'onglet Variables.</p>
+      </div>
     {% endif %}
 
     <div class="grid-2">
@@ -83,21 +91,28 @@
                       <div class="file-meta mono">
                         {{ entry.path }}{% if entry.is_file and entry.size %} - {{ entry.size | filesize }}{% endif %}
                         {% if tf.root == 'code' and entry.is_symlink and not entry.storage %} - lien ignore{% endif %}
-                        {% if entry.storage_child and tf.root == 'code' %} - via data/{% endif %}
+                        {% if entry.kept == 'linked' %} - dans data/{% endif %}
                       </div>
                     </div>
                     <div class="file-actions">
                       {% if tf.root == 'data' %}
                         {% if entry.linked_to %}
-                          {{ chip('ok', 'lie a ' ~ entry.linked_to) }}
+                          {{ chip('data', 'lie a ' ~ entry.linked_to) }}
                         {% else %}
                           {{ chip('muted', 'non lie (copie gardee)') }}
                         {% endif %}
                       {% elif entry.kept == 'linked' %}
-                        <span class="badge badge-success">conserve</span>
+                        {{ chip('data', 'conserve', 'Lien vers data/' ~ entry.path ~ ' : garde entre les deploys') }}
+                      {% elif entry.kept == 'child' %}
+                        {{ chip('data', 'conserve', 'Dans un dossier conserve : garde entre les deploys') }}
                       {% elif entry.kept == 'pending' %}
-                        {{ chip('pending', 'au prochain deploy') }}
-                      {% elif entry.kept == '' and not entry.is_symlink and entry.kind not in ('generated-env', 'repo-config') %}
+                        {{ chip('pending', 'conserve au prochain deploy') }}
+                      {% elif entry.kind == 'generated-env' %}
+                        {{ chip('muted', 'genere par NoDock') }}
+                      {% elif entry.kind == 'repo-config' %}
+                        {{ chip('repo', 'depot') }}
+                      {% elif entry.kept == '' and not entry.is_symlink %}
+                        {{ chip('repo', 'depot') }}
                         {{ keep_form(entry.path, 'dir' if entry.is_dir else 'file', 'Conserver') }}
                       {% endif %}
                     </div>
@@ -141,9 +156,9 @@
               {% elif viewer.kind == 'repo-config' %}
                 <div class="form-info" style="margin-bottom:12px">nodock.yml du depot{% if tf.deployed_commit %} (commit {{ tf.deployed_commit[:7] }}){% endif %} : il n'est pas applique tel quel. <a class="btn btn-sm" href="/apps/{{ app.name }}?tab=config">Ouvrir Configuration</a></div>
               {% elif viewer.kind == 'data' %}
-                <div class="form-info" style="margin-bottom:12px">Stocke dans data/ : garde entre les deploys. Lecture seule ici. S'il est lie, ouvre-le depuis Code deploye pour le modifier.</div>
+                <div class="form-info" style="margin-bottom:12px">Stocke dans data/ : garde entre les deploys. Lecture seule ici. S'il est lie, ouvre-le depuis le dossier de l'app pour le modifier.</div>
               {% elif viewer.kind == 'kept' %}
-                <div class="form-info" style="margin-bottom:12px">Stocke dans data/ : garde entre les deploys.</div>
+                <div class="form-info" style="margin-bottom:12px">Fichier conserve, stocke dans data/ : garde entre les deploys. Une modification ici est permanente.</div>
               {% elif viewer.kind == 'code' %}
                 <div class="form-warn" style="margin-bottom:12px">
                   Modification temporaire : ce fichier vient du depot et sera remplace au prochain deploy.
@@ -186,7 +201,7 @@
             <span class="sub">{{ tf.kept_count }} chemin(s)</span>
           </div>
           <div class="card-b">
-            <p class="muted" style="font-size:13px;margin-bottom:14px">Un fichier conserve est stocke dans data/ et garde entre les deploys. Tout le reste du code est remplace par la version du depot a chaque deploy.</p>
+            <p class="muted" style="font-size:13px;margin-bottom:14px">Conserver deplace un fichier dans data/ et le remplace par un lien dans le dossier de l'app : il est garde entre les deploys. Tout le reste est remplace par la version du depot a chaque deploy.</p>
             {% if tf.kept_rows %}
               <div class="storage-path-list">
                 {% for row in tf.kept_rows %}
@@ -194,7 +209,7 @@
                     <div>
                       <div class="storage-path-name"><span class="file-icon">{{ 'dossier' if row.is_dir else 'fichier' }}</span> <span class="mono">{{ row.path }}</span>{% if row.size is not none %} <span class="muted">{{ row.size | filesize }}</span>{% endif %}</div>
                       <div class="storage-path-source">
-                        {% if row.state == 'linked' %}{{ chip('ok', 'conserve') }}
+                        {% if row.state == 'linked' %}{{ chip('data', 'conserve') }}
                         {% elif row.state == 'pending' %}{{ chip('pending', 'au prochain deploy') }}
                         {% else %}{{ chip('muted', 'propose par le nodock.yml du depot') }}{% endif %}
                       </div>

@@ -144,7 +144,6 @@ def _file_browser_context(
                 "is_symlink": is_symlink,
                 "size": size,
                 "storage": rel_path in storage_set,
-                "storage_child": owner is not None and rel_path not in storage_set,
                 # Code root: "linked" (real link into data/), "pending" (configured, not linked yet), "child".
                 "kept": _kept_state(rel_path, item, owner, data_dir) if file_root == "code" else "",
                 # Data root: the kept path that links to this entry; empty for a copy nothing links to.

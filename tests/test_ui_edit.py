@@ -525,8 +525,9 @@ class FilesTabTests(EditPagesCase):
         html = self.page("/apps/sample?tab=files")
         text = plain(html)
         for expected in (
-            "Code deploye (current/)", "Donnees conservees (data/)", "Explorateur", "Fichiers conserves",
-            "Ce code vient du depot Git (commit abc1234)", "Toute modification ici est temporaire",
+            "Dossier de l'app (current/)", "Donnees conservees (data/)", "Explorateur", "Fichiers conserves",
+            "Fichiers du depot Git (commit abc1234) : remplaces a chaque deploy",
+            "une modification ici est permanente",
             "Conserver un chemin", "Aucun fichier conserve.", "Choisis un fichier dans l'explorateur",
         ):
             self.assertIn(expected, text)
@@ -549,7 +550,8 @@ class FilesTabTests(EditPagesCase):
         html = self.page("/apps/sample?tab=files")
         text = plain(html)
         self.assertIn("conserve", text)
-        self.assertIn("au prochain deploy", text)  # README.md is configured but not linked yet
+        self.assertIn("conserve au prochain deploy", text)  # README.md is configured but not linked yet
+        self.assertIn('class="chip chip-data" title="Lien vers data/uploads', html)
         self.assertEqual(text.count("Retirer"), 0 + 2, "one Retirer per kept path")
         self.assertIn("2 chemin(s)", text)
         self.assertIn("Retirer uploads des fichiers conserves ?", html)
@@ -596,7 +598,7 @@ class FilesTabTests(EditPagesCase):
         write_app_config(replace(read_app_config(self.root), storage_paths=("uploads",)))
         empty = plain(self.page("/apps/sample?tab=files&root=data"))
         self.assertIn("data/ est vide.", empty)
-        self.assertIn("Ces fichiers survivent aux deploys.", empty)
+        self.assertIn("Ces fichiers survivent aux deploys", empty)
         activate_persistent_path(self.root, self.current, "uploads", overwrite_data_from_current=True)
         (self.root / "data" / "orphan.txt").write_text("kept copy")
         text = plain(self.page("/apps/sample?tab=files&root=data"))

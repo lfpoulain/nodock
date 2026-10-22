@@ -132,10 +132,15 @@ Le fichier est stocké hors du dépôt : `$NODOCK_HOME/apps/<app>/.env`.
 
 L'onglet **Fichiers** a deux racines :
 
-- **Code déployé (`current/`)** : le code du dépôt. Une modification ici est
-  **temporaire**, elle sera remplacée au prochain deploy.
-- **Données conservées (`data/`)** : tout ce qui survit aux deploys. L'app y accède via
-  `NODOCK_APP_DATA` ou via les fichiers conservés.
+- **Dossier de l'app (`current/`)** : le dossier dans lequel tourne l'app. Chaque fichier
+  y porte une étiquette :
+  - `depot` : un fichier du dépôt Git, remplacé à chaque deploy. Le modifier ici est
+    **temporaire** ;
+  - `conserve` : un lien vers `data/`, gardé entre les deploys. Le modifier ici est
+    **permanent** ;
+  - `genere par NoDock` : le `.env`, refait à chaque deploy depuis l'onglet Variables.
+- **Données conservées (`data/`)** : tout ce qui survit aux deploys, en lecture seule. On y
+  trouve les fichiers conservés et ce que l'app écrit dans `NODOCK_APP_DATA`.
 
 **Conserver** un fichier ou un dossier le déplace dans `data/` et le remplace par un lien
 dans le code. C'est **immédiat**, l'app redémarre quelques secondes. Le chemin peut ne pas

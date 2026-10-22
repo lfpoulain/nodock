@@ -14,6 +14,11 @@ Nouvelle interface, plus lisible et moins austère.
   (Dépôt Git, Lancement, Exécution et port, Options avancées, Outils), puis « Tout de suite »
   (nom et adresse, fichiers conservés) et « Autres ». La barre d'enregistrement reste visible
   et signale les modifications non enregistrées.
+- **Fichiers** : le premier dossier s'appelle « Dossier de l'app (`current/`) » et chaque
+  fichier porte une étiquette, `depot` (remplacé à chaque deploy, modification temporaire),
+  `conserve` (lien vers `data/`, modification permanente) ou `genere par NoDock` (`.env`).
+  Le bandeau qui disait que toute modification y était temporaire, faux pour les fichiers
+  conservés, est remplacé par cette légende.
 - **Tableau de bord** : quatre indicateurs mis à jour en direct (en marche, à vérifier,
   modifications en attente, nouveaux commits). Chaque app a une tuile de langage et une
   bordure à la couleur de son statut.

@@ -318,7 +318,7 @@ class FileRoutes(WebContext):
         return {
             "root": files_root,
             "root_links": [
-                {"key": "code", "label": "Code deploye (current/)", "href": _files_href(app_row.name),
+                {"key": "code", "label": "Dossier de l'app (current/)", "href": _files_href(app_row.name),
                  "active": files_root == "code"},
                 {"key": "data", "label": data_label, "href": _files_href(app_row.name, file_root="data"),
                  "active": files_root == "data"},
