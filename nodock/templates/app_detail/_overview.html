@@ -106,7 +106,7 @@
 
     <section class="data-strip tone-data" id="card-data">
       <span class="flow-icon">{{ icon('data', 17) }}</span>
-      <div class="flow-title"><h3>Donnees conservees</h3><p>jamais remplacees par un deploy</p></div>
+      <div class="flow-title"><h3>Dossier persistant</h3><p>data/ : jamais remplace par un deploy</p></div>
       <div class="data-facts">
         <span>{% if ov.kept_count %}{{ ov.kept_count }} {{ 'fichier conserve' if ov.kept_count == 1 else 'fichiers conserves' }}{% else %}Aucun fichier conserve{% endif %}</span>
         <span>data/ : {{ ov.data_usage.bytes | filesize }}{% if ov.data_usage.truncated %} ou plus{% endif %}</span>
@@ -226,7 +226,7 @@
         <div class="kv">
           <div class="k">Dossier de l'app</div><div class="v mono">{{ ov.paths.root }}</div>
           <div class="k">Dossier de l'app (current/)</div><div class="v"><span class="mono">{{ ov.paths.current }}</span> <span class="muted">code du depot et liens vers les fichiers conserves</span></div>
-          <div class="k">Donnees conservees (data/)</div><div class="v"><span class="mono">{{ ov.paths.data }}</span> <span class="muted">accessible dans l'app via NODOCK_APP_DATA</span></div>
+          <div class="k">Dossier persistant (data/)</div><div class="v"><span class="mono">{{ ov.paths.data }}</span> <span class="muted">accessible dans l'app via NODOCK_APP_DATA</span></div>
           <div class="k">Logs</div><div class="v mono">{{ ov.paths.logs }}</div>
           <div class="k">Prochain deploy - configuration</div><div class="v mono">{{ ov.paths.prepared_config }}</div>
           <div class="k">Prochain deploy - variables</div><div class="v mono">{{ ov.paths.prepared_env }}</div>

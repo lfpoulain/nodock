@@ -489,7 +489,7 @@ async def _create_snapshot(
     append_log(log_path, f"Snapshot cree: {file_count} fichier(s), {size_bytes} octets\n")
     append_log(log_path, f"Config app/env incluses: {len(env_values) if options.include_env else 0} variable(s)\n")
     if storage_file_count:
-        append_log(log_path, f"Donnees conservees incluses: {storage_file_count} fichier(s)\n")
+        append_log(log_path, f"Dossier persistant inclus: {storage_file_count} fichier(s)\n")
     if freeze:
         append_log(log_path, "Freeze Python inclus dans le snapshot.\n")
     if include_venv:

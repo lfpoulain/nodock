@@ -91,7 +91,7 @@ apps, qui tournent dans `nodock-pm2`.
 
 ```text
 /opt/nodock/
-  apps/<app>/        current/ (code), data/ (données conservées), venv/ ou node/, aqua/,
+  apps/<app>/        current/ (code), data/ (dossier persistant), venv/ ou node/, aqua/,
                      logs/, snapshots/, nodock.yml (prochain deploy), .env, .nodock/ (état)
   config/            réglages de l'instance (adresses des apps…)
   data/              base SQLite, clé de session

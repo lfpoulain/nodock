@@ -653,7 +653,7 @@ class RecapToolsTests(unittest.TestCase):
         ))
         page = self.recap()
         card = page[page.index('id="recap-tools"'):]
-        card = card[:card.index("Donnees conservees")]
+        card = card[:card.index("Dossier persistant")]
         text = plain(card)
         self.assertIn("jqlang/jq ajoute jq-1.7.1", text)
         self.assertIn("mikefarah/yq version modifiee v4.44.0 → v4.45.1", text)

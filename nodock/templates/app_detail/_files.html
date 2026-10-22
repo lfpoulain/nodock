@@ -46,7 +46,7 @@
       <div class="files-legend">
         <p>C'est le dossier dans lequel tourne l'app. Il contient deux sortes de fichiers :</p>
         <p><span class="chip chip-repo">depot</span> <strong>Fichiers du depot Git</strong> (commit {{ tf.deployed_commit[:7] }}) : remplaces a chaque deploy. Une modification ici est temporaire, sauf si tu conserves le fichier.</p>
-        <p><span class="chip chip-data">conserve</span> <strong>Fichiers conserves</strong> : des liens vers data/. Ils sont gardes entre les deploys : une modification ici est permanente.</p>
+        <p><span class="chip chip-data">conserve</span> <strong>Fichiers conserves</strong> : des liens vers le dossier persistant (data/). Ils sont gardes entre les deploys : une modification ici est permanente.</p>
         <p class="muted">Le .env est genere par NoDock a chaque deploy, depuis l'onglet Variables.</p>
       </div>
     {% endif %}
@@ -201,7 +201,7 @@
             <span class="sub">{{ tf.kept_count }} chemin(s)</span>
           </div>
           <div class="card-b">
-            <p class="muted" style="font-size:13px;margin-bottom:14px">Conserver deplace un fichier dans data/ et le remplace par un lien dans le dossier de l'app : il est garde entre les deploys. Tout le reste est remplace par la version du depot a chaque deploy.</p>
+            <p class="muted" style="font-size:13px;margin-bottom:14px">Conserver deplace un fichier dans le dossier persistant (data/) et le remplace par un lien dans le dossier de l'app : il est garde entre les deploys. Tout le reste est remplace par la version du depot a chaque deploy.</p>
             {% if tf.kept_rows %}
               <div class="storage-path-list">
                 {% for row in tf.kept_rows %}
@@ -218,7 +218,7 @@
                       {{ keep_form(row.path, row.kind, 'Conserver') }}
                     {% else %}
                       <form method="post" action="/apps/{{ app.name }}/files/storage-paths/remove"
-                            data-confirm="Retirer {{ row.path }} des fichiers conserves ? Son contenu est recopie dans le code deploye et une copie reste dans data/. Au prochain deploy, il sera remplace par la version du depot (ou supprime s'il n'y est pas).">
+                            data-confirm="Retirer {{ row.path }} des fichiers conserves ? Son contenu est recopie dans le dossier de l'app et une copie reste dans data/. Au prochain deploy, il sera remplace par la version du depot (ou supprime s'il n'y est pas).">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                         <input type="hidden" name="path" value="{{ row.path }}">
                         <button class="btn btn-sm" type="submit">Retirer</button>

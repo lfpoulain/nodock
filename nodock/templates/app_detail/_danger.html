@@ -10,15 +10,15 @@
     {% if not state.is_draft %}
     <div class="danger-box row" style="justify-content:space-between;gap:16px;flex-wrap:wrap">
       <div style="max-width:560px">
-        <h4>Effacer les donnees conservees</h4>
+        <h4>Vider le dossier persistant</h4>
         <p class="muted" style="font-size:13px;margin-top:4px">Deploie a nouveau en vidant data/ (fichiers conserves compris). Une sauvegarde est creee juste avant.</p>
       </div>
-      <a class="btn btn-danger" href="/apps/{{ app.name }}/deploy?reset_data=1">Deployer en effacant les donnees</a>
+      <a class="btn btn-danger" href="/apps/{{ app.name }}/deploy?reset_data=1">Deployer en vidant data/</a>
     </div>
     {% endif %}
     <div>
       <h4>Supprimer l'app</h4>
-      <p class="muted" style="font-size:13px;margin:4px 0 12px">Arrete l'app et supprime son dossier <code class="code-inline">apps/{{ app.name }}</code> (code, donnees conservees, variables, logs et sauvegardes) ainsi que son entree NoDock. Action irreversible.</p>
+      <p class="muted" style="font-size:13px;margin:4px 0 12px">Arrete l'app et supprime son dossier <code class="code-inline">apps/{{ app.name }}</code> (code, dossier persistant, variables, logs et sauvegardes) ainsi que son entree NoDock. Action irreversible.</p>
       {% if latest_snapshot %}
       <p style="font-size:13px;margin-bottom:12px"><a class="link" href="/apps/{{ app.name }}/snapshots/{{ latest_snapshot.id }}/download">Telecharger la derniere sauvegarde</a></p>
       {% endif %}

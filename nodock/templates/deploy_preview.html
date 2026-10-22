@@ -184,9 +184,9 @@
     {% endif %}
 
     <div class="card">
-      <div class="card-h tone-data"><span class="card-icon">{{ icon('data', 15) }}</span><h3>Donnees conservees</h3></div>
+      <div class="card-h tone-data"><span class="card-icon">{{ icon('data', 15) }}</span><h3>Dossier persistant</h3><span class="sub">data/</span></div>
       <div class="card-b">
-        <p data-kept-note style="margin-bottom:8px">Les donnees conservees ne sont pas touchees par ce deploy.</p>
+        <p data-kept-note style="margin-bottom:8px">Le dossier persistant n'est pas touche par ce deploy.</p>
         {% if plan.kept %}
           <ul class="recap-list">
             {% for row in plan.kept %}
@@ -200,7 +200,7 @@
           <div class="danger-box" style="margin-top:12px">
             <label class="check">
               <input type="checkbox" name="reset_data" value="1" form="deploy-confirm-form" data-reset-data {% if reset_data %}checked{% endif %}>
-              <strong>Effacer les donnees conservees avant le deploy</strong>
+              <strong>Vider le dossier persistant avant le deploy</strong>
             </label>
             <p class="muted" style="margin-top:4px; font-size:12.5px">Vide entierement data/ ({{ data_size }}), fichiers conserves compris. Une sauvegarde est creee juste avant.</p>
           </div>

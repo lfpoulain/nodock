@@ -19,7 +19,7 @@ les logs restent des logs : rien n'est caché dans une image.
   par [aqua](https://aquaproj.github.io) avec une version figée, sans `apt`.
 - **Lisible** : chaque app montre côte à côte ce qui est **déployé** et ce que le
   **prochain deploy** va changer (nouveau commit, configuration, variables), avec ses
-  **données conservées** à part. Enregistrer ne change jamais ce qui tourne ; tout passe
+  **dossier persistant** (`data/`) à part. Enregistrer ne change jamais ce qui tourne ; tout passe
   par un récap avant d'être appliqué.
 - **Récupérable** : retour arrière automatique si un deploy échoue, sauvegarde avant chaque
   deploy, restauration (jusqu'à la copie complète du venv), relance des apps après un reboot.
@@ -58,7 +58,7 @@ Le détail de l'installation, des mises à jour et des sauvegardes est dans
 ## Comprendre le modèle en 30 secondes
 
 ```text
- Dépôt Git ──► Prochain deploy ──[ Deployer + récap ]──► Déployé ──► Données conservées
+ Dépôt Git ──► Prochain deploy ──[ Deployer + récap ]──► Déployé ──► Dossier persistant
  (commits)     (nodock.yml + .env    (rien ne change         (current/, PM2,     (data/, survit
                 que tu modifies)      avant confirmation)     commit en ligne)    aux deploys)
 ```

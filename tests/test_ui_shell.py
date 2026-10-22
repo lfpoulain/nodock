@@ -342,7 +342,7 @@ class AppFrameTests(ShellTestCase):
         html = self.get("/apps/sample")
         for expected in (
             "jamais deploye", "Premier deploy a faire", "Rien n'est deploye pour l'instant.", "Depot Git",
-            "Prochain deploy", "Donnees conservees", "Aucune sauvegarde", "Aucun fichier conserve",
+            "Prochain deploy", "Dossier persistant", "Aucune sauvegarde", "Aucun fichier conserve",
             "Le dernier commit sera installe au premier deploy.", "Aucun deploy pour l'instant.",
             "Emplacements sur le serveur", "Taches recentes", "Node (prevu)", "/fixture.git @ main",
             'href="/apps/sample/deploy"', 'data-spinner-title="Preparation du recap"', "Apercu", "Sauvegardes",
@@ -359,7 +359,7 @@ class AppFrameTests(ShellTestCase):
         # No process action before a first deploy; the danger zone (Configuration tab) hides the data wipe.
         self.assertNotIn("Redemarrer</button>", html)
         danger = self.get("/apps/sample?tab=config")
-        self.assertNotIn("Effacer les donnees conservees", danger)
+        self.assertNotIn("Vider le dossier persistant", danger)
         self.assertIn("Supprimer l'app", danger)
 
     def test_running_app_actions_and_deployed_card(self):
@@ -375,7 +375,7 @@ class AppFrameTests(ShellTestCase):
             self.assertIn(expected, html)
         self.assertNotIn('id="pending-bar"', html)
         danger = self.get("/apps/sample?tab=config")
-        for expected in ("Effacer les donnees conservees", "Deployer en effacant les donnees", "/apps/sample/deploy?reset_data=1"):
+        for expected in ("Vider le dossier persistant", "Deployer en vidant data/", "/apps/sample/deploy?reset_data=1"):
             self.assertIn(expected, danger)
 
     def test_stopped_and_crashed_apps_get_the_right_lifecycle_button(self):

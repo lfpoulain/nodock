@@ -22,7 +22,7 @@
               <ul>
                 <li>le code deploye ({% if tb.deployed_commit %}commit <code class="code-inline">{{ tb.deployed_commit[:7] }}</code>, {% endif %}sans .git, venv ni node_modules)</li>
                 <li>la configuration et les variables deployees</li>
-                <li>les donnees conservees (data/, {{ tb.data_bytes | filesize }})</li>
+                <li>le dossier persistant (data/, {{ tb.data_bytes | filesize }})</li>
                 {% if tb.is_python %}<li>la liste des paquets Python (pip freeze)</li>{% endif %}
               </ul>
             </div>
@@ -83,7 +83,7 @@
             </div>
             <div class="snapshot-actions">
               <form method="post" action="/apps/{{ app.name }}/snapshots/{{ snapshot.id }}/restore"
-                    data-confirm="Restaurer {{ snapshot.name }} ({{ snapshot.created_at | localtime }}) ? Le code, la configuration, les variables et les donnees conservees (data/) seront remplaces par ceux de la sauvegarde. Tes modifications en attente seront mises de cote dans .nodock/pre-restore/. Une sauvegarde de l'etat actuel est creee avant.">
+                    data-confirm="Restaurer {{ snapshot.name }} ({{ snapshot.created_at | localtime }}) ? Le code, la configuration, les variables et le dossier persistant (data/) seront remplaces par ceux de la sauvegarde. Tes modifications en attente seront mises de cote dans .nodock/pre-restore/. Une sauvegarde de l'etat actuel est creee avant.">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <button class="btn btn-sm btn-primary" type="submit">Restaurer</button>
               </form>

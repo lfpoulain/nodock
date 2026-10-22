@@ -8,8 +8,9 @@ Nouvelle interface, plus lisible et moins austère.
 
 - **Aperçu en deux questions** : **Déployé** (ce qui tourne en ce moment) à côté de
   **Prochain deploy** (ce que le bouton Deployer va appliquer : nouveau commit du dépôt Git,
-  configuration, variables, ligne par ligne). Les données conservées sont affichées à part.
-  Le panneau qui demande une action (modifications en attente, app plantée) est coloré.
+  configuration, variables, ligne par ligne). Le dossier `data/`, renommé **Dossier
+  persistant** (ex « Données conservées »), est affiché à part. Le panneau qui demande une
+  action (modifications en attente, app plantée) est coloré.
 - **Configuration rangée par moment d'application** : menu latéral, une carte par section
   (Dépôt Git, Lancement, Exécution et port, Options avancées, Outils), puis « Tout de suite »
   (nom et adresse, fichiers conservés) et « Autres ». La barre d'enregistrement reste visible

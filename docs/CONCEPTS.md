@@ -7,14 +7,14 @@ Git, sur un serveur Debian/Ubuntu, **sans Docker**. Chaque app reçoit son runti
 Tout l'usage repose sur **quatre états**. L'aperçu de chaque app les présente en deux
 questions : **Déployé** (ce qui tourne en ce moment) à côté de **Prochain deploy** (ce que
 le bouton Deployer va appliquer : nouveau commit du dépôt Git, configuration et variables
-enregistrées). Les **données conservées** sont affichées à part : aucun deploy n'y touche.
+enregistrées). Le **dossier persistant** (`data/`) est affiché à part : aucun deploy n'y touche.
 
 | État | Ce que c'est | Où c'est stocké |
 | --- | --- | --- |
 | **Dépôt Git** | Le code publié sur la branche suivie. NoDock vérifie s'il existe un commit plus récent que celui déployé. | Le dépôt distant |
 | **Prochain deploy** | Ce que tu prépares : commandes, langage, port, variables. *Enregistrer ne change jamais l'app en marche.* | `apps/<app>/nodock.yml` et `apps/<app>/.env` |
 | **Déployé** | Ce qui tourne vraiment : commit, configuration et variables du dernier deploy réussi, statut du process. | `apps/<app>/current/`, `.nodock/deployed-state.json`, configuration PM2 |
-| **Données conservées** | Ce qui survit aux deploys : le dossier `data/` et les fichiers conservés. | `apps/<app>/data/` |
+| **Dossier persistant** | Ce qui survit aux deploys : le dossier `data/`, avec les fichiers conservés. | `apps/<app>/data/` |
 
 Quand « Prochain deploy » diffère de « Déployé », l'app affiche des
 **modifications en attente**. Elles s'appliquent uniquement en cliquant sur **Deployer**.

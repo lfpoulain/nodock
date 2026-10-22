@@ -1,4 +1,4 @@
-/* Deploy recap page (U2): the "Effacer les donnees conservees" option and the confirm button. */
+/* Deploy recap page (U2): the "Vider le dossier persistant" option and the confirm button. */
 (function () {
   const page = document.getElementById('deploy-recap');
   const form = document.getElementById('deploy-confirm-form');
@@ -19,7 +19,7 @@
     page.querySelectorAll('[data-wipe-tag]').forEach((tag) => { tag.hidden = !wipe; });
     if (note) note.textContent = wipe ? 'data/ sera vide avant le deploy.' : keptText;
     if (!button) return;
-    button.textContent = wipe ? 'Effacer les donnees et deployer' : confirmLabel;
+    button.textContent = wipe ? 'Vider data/ et deployer' : confirmLabel;
     button.classList.toggle('btn-danger', wipe);
     button.classList.toggle('btn-primary', !wipe);
   }

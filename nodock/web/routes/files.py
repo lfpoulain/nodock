@@ -194,7 +194,7 @@ class FileRoutes(WebContext):
         try:
             rel_path = normalize_browser_path(path)
             if files_root == "data":
-                raise ValueError("Les donnees conservees sont en lecture seule ici : modifie le fichier depuis l'app.")
+                raise ValueError("Le dossier persistant est en lecture seule ici : modifie le fichier depuis l'app.")
             if len(content.encode("utf-8")) > TEXT_EDITOR_MAX_BYTES:
                 raise ValueError("Fichier trop volumineux pour l'editeur leger.")
             prepared = read_app_config(app_dir, app_row)
@@ -314,7 +314,7 @@ class FileRoutes(WebContext):
             kept,
             state,
         )
-        data_label = f"Donnees conservees (data/) - {filesize(data_bytes)}"
+        data_label = f"Dossier persistant (data/) - {filesize(data_bytes)}"
         return {
             "root": files_root,
             "root_links": [

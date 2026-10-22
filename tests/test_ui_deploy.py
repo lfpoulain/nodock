@@ -287,7 +287,7 @@ class DeployRecapPageTests(unittest.TestCase):
         self.assertRegex(page, r'name="reset_data" value="1" form="deploy-confirm-form" data-reset-data\s+checked')
         self.assertIn("Effacer les donnees et deployer", page)
         self.assertIn("btn btn-danger", page)
-        self.assertIn("Effacer les donnees conservees avant le deploy", page)
+        self.assertIn("Vider le dossier persistant avant le deploy", page)
         self.assertIn("conserve</span>", page)
         self.assertIn("/apps/sample?tab=config&next=deploy&amp;reset_data=1", page)
 

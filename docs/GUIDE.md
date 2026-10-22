@@ -1,7 +1,7 @@
 # Guide d'utilisation
 
 Ce guide suit l'interface de NoDock. Pour le modèle général (Dépôt Git, Prochain deploy,
-Déployé, Données conservées), lis d'abord [CONCEPTS.md](CONCEPTS.md).
+Déployé, Dossier persistant), lis d'abord [CONCEPTS.md](CONCEPTS.md).
 
 ## Créer une app
 
@@ -43,7 +43,7 @@ en attente. Il ouvre le **récap**, qui montre :
 - la **configuration** : chaque réglage modifié, déployé → prochain ;
 - les **variables** : clés nouvelles, modifiées ou supprimées, **jamais les valeurs** ;
 - les **outils** aqua ajoutés, retirés ou changés de version ;
-- les **données conservées**, avec l'option « Effacer les données conservées avant le
+- le **dossier persistant**, avec l'option « Vider le dossier persistant avant le
   deploy » ;
 - les **vérifications** : erreurs bloquantes, avertissements, installation automatique d'un
   runtime. Chaque problème a un lien **Corriger** qui ramène ensuite au récap.
@@ -128,7 +128,7 @@ les voir), avec leur état face au déployé : nouveau, modifie, supprime, incha
 
 Le fichier est stocké hors du dépôt : `$NODOCK_HOME/apps/<app>/.env`.
 
-## Fichiers et données conservées
+## Fichiers et dossier persistant
 
 L'onglet **Fichiers** a deux racines :
 
@@ -139,7 +139,7 @@ L'onglet **Fichiers** a deux racines :
   - `conserve` : un lien vers `data/`, gardé entre les deploys. Le modifier ici est
     **permanent** ;
   - `genere par NoDock` : le `.env`, refait à chaque deploy depuis l'onglet Variables.
-- **Données conservées (`data/`)** : tout ce qui survit aux deploys, en lecture seule. On y
+- **Dossier persistant (`data/`)** : tout ce qui survit aux deploys, en lecture seule. On y
   trouve les fichiers conservés et ce que l'app écrit dans `NODOCK_APP_DATA`.
 
 **Conserver** un fichier ou un dossier le déplace dans `data/` et le remplace par un lien
@@ -153,7 +153,7 @@ exister encore, par exemple une base SQLite créée au premier lancement : chois
 L'onglet **Sauvegardes** :
 
 - crée une sauvegarde avec le code déployé, la configuration et les variables
-  déployées, les données conservées et, pour Python, la liste des paquets ;
+  déployées, le dossier persistant et, pour Python, la liste des paquets ;
 - **Inclure l'environnement Python complet (venv)** fait une **copie complète** :
   restauration sans réinstallation, archive plus lourde et liée à ce serveur ;
 - une sauvegarde automatique précède chaque deploy (rétention configurable), les

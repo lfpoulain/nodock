@@ -525,7 +525,7 @@ class FilesTabTests(EditPagesCase):
         html = self.page("/apps/sample?tab=files")
         text = plain(html)
         for expected in (
-            "Dossier de l'app (current/)", "Donnees conservees (data/)", "Explorateur", "Fichiers conserves",
+            "Dossier de l'app (current/)", "Dossier persistant (data/)", "Explorateur", "Fichiers conserves",
             "Fichiers du depot Git (commit abc1234) : remplaces a chaque deploy",
             "une modification ici est permanente",
             "Conserver un chemin", "Aucun fichier conserve.", "Choisis un fichier dans l'explorateur",
@@ -662,7 +662,7 @@ class BackupsTabTests(EditPagesCase):
         text = plain(html)
         for expected in (
             "Creer une sauvegarde", "avant-migration", "Contenu", "le code deploye (commit abc1234 , sans .git, venv ni node_modules)",
-            "la configuration et les variables deployees", "les donnees conservees (data/, 2,0 Ko)",
+            "la configuration et les variables deployees", "le dossier persistant (data/, 2,0 Ko)",
             "L'app est arretee pendant la creation", "ne le partage pas", "Creer la sauvegarde", "Sauvegardes",
             "2 - 3,0 Mo au total", "creee automatiquement avant chaque deploy (les 5 dernieres sont gardees)",
             "epinglee", "avant deploy", "manuelle", "Restaurer",

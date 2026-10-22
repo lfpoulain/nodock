@@ -506,7 +506,7 @@ class DeployService:
         await self._set_pm2_name(app_id, transaction.previous_pm2_name)
         append_log(
             log_path,
-            "Code, venv et configuration PM2 precedents restaures. Les donnees conservees (data/) ne reviennent "
+            "Code, venv et configuration PM2 precedents restaures. Le dossier persistant (data/) ne revient "
             "pas en arriere: utilise le snapshot pre-deploy si une migration les a modifiees.\n",
         )
         if transaction.was_running:
@@ -645,7 +645,7 @@ class DeployService:
             if previous is not None and previous.config.port is not None:
                 await self._restore_port(app_id, previous.config.port)
             append_log(
-                log_path, "Code, venv et configuration PM2 precedents restaures. Donnees conservees (data/) inchangees.\n",
+                log_path, "Code, venv et configuration PM2 precedents restaures. Dossier persistant (data/) inchange.\n",
             )
             deployment_status, message = "rolled_back", INTERRUPTED_RESTORED_MESSAGE
         elif state is not None and (root / "current").is_dir():

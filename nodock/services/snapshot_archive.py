@@ -202,7 +202,7 @@ def extract_snapshot_data(archive_path: Path, root: Path, manifest: dict[str, ob
         for info, parts in members:
             restored += _write_member(archive, info, data_dir.joinpath(*parts), data_dir)
     if restored:
-        append_log(log_path, f"Donnees conservees restaurees: {restored} fichier(s)\n")
+        append_log(log_path, f"Dossier persistant restaure: {restored} fichier(s)\n")
 
 
 def restore_snapshot_venv(archive_path: Path, manifest: dict[str, object], root: Path, log_path: Path) -> bool:
