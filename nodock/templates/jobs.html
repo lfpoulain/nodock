@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icon %}
 {% block title %}Taches - NoDock{% endblock %}
 {% block crumbs %}<span class="here">Taches</span>{% endblock %}
 {% block content %}
@@ -12,7 +13,7 @@
       <form method="post" action="/jobs/cleanup" data-confirm="Nettoyer les taches terminees ? Les taches en attente ou en cours sont conservees.">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="btn btn-danger" type="submit">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+          {{ icon('trash', 14) }}
           Nettoyer les taches terminees
         </button>
       </form>

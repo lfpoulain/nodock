@@ -14,6 +14,7 @@
 </head>
 <body>
 {% if session %}
+{% from "_macros.html" import icon %}
 <div class="app-shell">
   <aside class="sidebar" aria-label="Navigation principale">
     <a class="brand" href="/" aria-label="NoDock">
@@ -24,16 +25,12 @@
     <nav class="nav-section" aria-label="Pilotage">
       <div class="nav-label">Pilotage</div>
       <a class="nav-item {% if request.url.path == '/' or request.url.path.startswith('/apps') %}active{% endif %}" href="/">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
-        </svg>
+        {{ icon('apps', 17) }}
         <span>Applications</span>
         <span class="nav-count hidden" id="sb-apps-count"></span>
       </a>
       <a class="nav-item {% if request.url.path.startswith('/jobs') %}active{% endif %}" href="/jobs">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-        </svg>
+        {{ icon('jobs', 17) }}
         <span>Taches</span>
         <span class="nav-count hidden" id="sb-jobs-count"></span>
       </a>
@@ -42,22 +39,15 @@
     <nav class="nav-section" aria-label="Systeme">
       <div class="nav-label">Systeme</div>
       <a class="nav-item {% if request.url.path == '/settings' %}active{% endif %}" href="/settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
-        </svg>
+        {{ icon('settings', 17) }}
         <span>Parametres</span>
       </a>
       <a class="nav-item {% if request.url.path.startswith('/settings/runtimes') %}active{% endif %}" href="/settings/runtimes">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="2" y="3" width="20" height="14" rx="2"/>
-          <path d="M8 21h8M12 17v4"/>
-        </svg>
+        {{ icon('runtimes', 17) }}
         <span>Python et Node</span>
       </a>
       <a class="nav-item {% if request.url.path.startswith('/settings/logs') %}active{% endif %}" href="/settings/logs">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 17l6-6-6-6"/><path d="M12 19h8"/>
-        </svg>
+        {{ icon('terminal', 17) }}
         <span>Journal NoDock</span>
       </a>
     </nav>

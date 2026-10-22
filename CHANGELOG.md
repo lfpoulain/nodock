@@ -2,6 +2,28 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
+## [1.2.0] — 2026-10-22
+
+Nouvelle interface, plus lisible et moins austère.
+
+- **Une couleur et une icône par état**, partout : Dépôt Git (violet), Prochain deploy
+  (ambre), Déployé (vert), Données conservées (bleu ciel). Dans l'aperçu, les trois premières
+  cartes sont reliées dans l'ordre du deploy, les données conservées sont à part, et la carte
+  qui demande une action (modifications en attente, app plantée) est mise en avant.
+- **Tableau de bord** : quatre indicateurs mis à jour en direct (en marche, à vérifier,
+  modifications en attente, nouveaux commits). Chaque app a une tuile de langage et une
+  bordure à la couleur de son statut.
+- **En-tête d'app** teinté selon le langage, statut plus visible, onglets avec icônes.
+- **Récap de deploy** : verdict mis en avant, versions déployée et prochaine côte à côte avec
+  leur couleur, écarts de configuration surlignés.
+- Thème bleu ardoise plus profond, bouton principal aux couleurs du logo, typographie plus
+  hiérarchisée (fini les petits libellés en majuscules), pastilles de statut avec point animé,
+  messages avec bordure de couleur.
+- Page de connexion refaite. Affichage mobile revu : onglets défilants, indicateurs sur deux
+  colonnes.
+- Icônes regroupées dans une seule macro, couleurs regroupées dans des variables CSS :
+  plus de SVG ni de couleurs dupliqués dans les gabarits.
+
 ## [1.1.1] — 2026-10-21
 
 - Les apps déployées par une version antérieure à 1.1 ne sont plus affichées « jamais

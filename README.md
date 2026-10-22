@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="NoDock" width="220"></p>
+
 # NoDock
 
 **Déployer un script Python, un petit site Node ou un site statique depuis Git, sur un

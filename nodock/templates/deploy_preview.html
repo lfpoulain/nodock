@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import chip, change_chip, commit, when, crumb_sep %}
+{% from "_macros.html" import chip, change_chip, commit, when, crumb_sep, icon %}
 {% set first = plan.first_deploy %}
 {% set rq = '&reset_data=1' if reset_data else '' %}
 {% set data_size = plan.data_bytes | filesize %}
@@ -31,13 +31,13 @@
         <a class="btn btn-sm" href="/apps/{{ app.name }}/deploy{{ '?reset_data=1' if reset_data else '' }}">Reessayer</a>
       </div>
     {% else %}
-      <div class="card card-flat"><div class="card-b"><strong data-verdict>{{ plan.verdict }}</strong></div></div>
+      <div class="recap-verdict"><span class="card-icon">{{ icon('deploy', 18) }}</span><strong data-verdict>{{ plan.verdict }}</strong></div>
     {% endif %}
 
     {% set pf = plan.preflight %}
     {% if plan.ok and (pf.errors or pf.warnings or pf.infos or plan.missing_suggested or plan.empty_keys) %}
       <div class="card">
-        <div class="card-h"><h3>Verifications</h3></div>
+        <div class="card-h"><span class="card-icon">{{ icon('check', 15) }}</span><h3>Verifications</h3></div>
         <div class="card-b preflight-list">
           {% for issue in pf.errors %}
             <div class="form-error recap-issue"><span>{{ issue.text }}</span>{% if issue.fix_url %}<a class="btn btn-sm" href="{{ issue.fix_url }}">Corriger</a>{% endif %}</div>
@@ -59,10 +59,10 @@
     {% endif %}
 
     <div class="card">
-      <div class="card-h"><h3>Code</h3>{% if plan.branch %}<span class="sub">branche {{ plan.branch }}</span>{% endif %}</div>
+      <div class="card-h tone-git"><span class="card-icon">{{ icon('git', 15) }}</span><h3>Code</h3>{% if plan.branch %}<span class="sub">branche {{ plan.branch }}</span>{% endif %}</div>
       <div class="card-b">
         <div class="recap-sides">
-          <div class="recap-side">
+          <div class="recap-side tone-deployed">
             <h4>Deploye</h4>
             {% if state.deployed %}
               <div>{{ commit(state.deployed.commit_hash, state.deployed.commit_subject) }}</div>
@@ -71,8 +71,8 @@
               <p class="muted">Rien n'est deploye.</p>
             {% endif %}
           </div>
-          <div class="recap-arrow" aria-hidden="true">&rarr;</div>
-          <div class="recap-side">
+          <div class="recap-arrow" aria-hidden="true">{{ icon('chevron', 14) }}</div>
+          <div class="recap-side tone-next">
             <h4>Prochain deploy</h4>
             {% if plan.target %}
               <div>{{ commit(plan.target.hash, plan.target.subject) }}</div>
@@ -103,7 +103,7 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h3>Configuration</h3><a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}?tab=config&next=deploy{{ rq }}">Modifier</a></div>
+      <div class="card-h"><span class="card-icon">{{ icon('config', 15) }}</span><h3>Configuration</h3><a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}?tab=config&next=deploy{{ rq }}">Modifier</a></div>
       <div class="card-b">
         {% if first %}
           <div class="kv">
@@ -114,7 +114,7 @@
             <thead><tr><th>Reglage</th><th>Deploye</th><th>Prochain deploy</th></tr></thead>
             <tbody>
               {% for row in plan.config_rows %}
-                <tr><td data-label="">{{ row.label }}</td><td class="mono" data-label="Deploye : ">{{ row.deployed }}</td><td class="mono" data-label="Prochain deploy : ">{{ row.next }}</td></tr>
+                <tr><td data-label="">{{ row.label }}</td><td class="mono diff-old" data-label="Deploye : ">{{ row.deployed }}</td><td class="mono diff-new" data-label="Prochain deploy : ">{{ row.next }}</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -138,7 +138,7 @@
     </div>
 
     <div class="card">
-      <div class="card-h"><h3>Variables</h3><a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}/env/edit?next=deploy{{ rq }}">Modifier</a></div>
+      <div class="card-h"><span class="card-icon">{{ icon('variables', 15) }}</span><h3>Variables</h3><a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}/env/edit?next=deploy{{ rq }}">Modifier</a></div>
       <div class="card-b">
         {% if first %}
           {% if plan.env_keys %}
@@ -184,7 +184,7 @@
     {% endif %}
 
     <div class="card">
-      <div class="card-h"><h3>Donnees conservees</h3></div>
+      <div class="card-h tone-data"><span class="card-icon">{{ icon('data', 15) }}</span><h3>Donnees conservees</h3></div>
       <div class="card-b">
         <p data-kept-note style="margin-bottom:8px">Les donnees conservees ne sont pas touchees par ce deploy.</p>
         {% if plan.kept %}

@@ -155,6 +155,9 @@ class SidebarAndDashboardTests(ShellTestCase):
         self.assertIn("Node (prevu)", html)
         self.assertNotIn("Echec", html)
         self.assertNotIn(">draft<", html)
+        # A draft has nothing pending yet: the tiles stay quiet.
+        self.assertIn('class="stat stat-pending is-quiet" data-stat="pending"', html)
+        self.assertIn('class="stat stat-check is-quiet" data-stat="check"', html)
 
     def test_dashboard_row_of_a_running_app_with_pending_changes(self):
         root = self.create()
@@ -171,6 +174,8 @@ class SidebarAndDashboardTests(ShellTestCase):
         self.assertIn("<time datetime=", html)
         self.assertNotIn(">running<", html)
         self.assertIn('chip chip-danger hidden" data-failed-chip', html)
+        self.assertIn('class="stat stat-pending" data-stat="pending"', html)
+        self.assertIn('class="stat stat-running" data-stat="running"', html)
 
     def test_dashboard_flags_a_failed_last_deploy_and_a_pm2_outage(self):
         self.create()
@@ -179,6 +184,7 @@ class SidebarAndDashboardTests(ShellTestCase):
         html = self.get("/")
         self.assertIn("plante", html)
         self.assertIn('data-failed="1"', html)
+        self.assertIn('class="stat stat-check" data-stat="check"', html)
         self.assertIn("PM2 ne repond pas :", html)
         self.assertIn("Les etats affiches peuvent etre faux.", html)
         # The sidebar line turns red with the error as title.

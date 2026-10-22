@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import status_badge, chip, when, commit %}
+{% from "_macros.html" import status_badge, chip, when, commit, icon, rt_tile %}
 {% block title %}Applications - NoDock{% endblock %}
 {% block crumbs %}<span class="here">Applications</span>{% endblock %}
 {% block content %}
@@ -22,7 +22,7 @@
     </div>
     <div class="row gap-2" style="flex-wrap:wrap">
       <a class="btn btn-primary" href="/apps/new">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        {{ icon('plus', 15) }}
         Nouvelle app
       </a>
     </div>
@@ -32,13 +32,42 @@
     <div class="form-warn" style="margin-bottom:16px">PM2 ne repond pas : {{ pm2_sync_error }}. Les etats affiches peuvent etre faux.</div>
   {% endif %}
 
-  <div class="stats stats-single">
-    <div class="stat">
-      <div class="label">En marche</div>
-      <div class="value accent" id="stat-running">{{ counts.running }} / {{ counts.total }}</div>
-      <div class="delta" id="stat-delta">{{ counts.deployed }} deployee{{ 's' if counts.deployed > 1 }} - {{ counts.draft }} jamais deployee{{ 's' if counts.draft > 1 }}</div>
+  {% if rows %}
+  <div class="stats" id="stats">
+    <div class="stat stat-running{% if not counts.running %} is-quiet{% endif %}" data-stat="running">
+      <span class="stat-icon">{{ icon('play', 18) }}</span>
+      <div>
+        <div class="label">En marche</div>
+        <div class="value" data-stat-value>{{ counts.running }} / {{ counts.total }}</div>
+        <div class="delta" id="stat-delta">{{ counts.deployed }} deployee{{ 's' if counts.deployed > 1 }} - {{ counts.draft }} jamais deployee{{ 's' if counts.draft > 1 }}</div>
+      </div>
+    </div>
+    <div class="stat stat-check{% if not counts.check %} is-quiet{% endif %}" data-stat="check">
+      <span class="stat-icon">{{ icon('alert', 18) }}</span>
+      <div>
+        <div class="label">A verifier</div>
+        <div class="value" data-stat-value>{{ counts.check }}</div>
+        <div class="delta">plantees ou dernier deploy echoue</div>
+      </div>
+    </div>
+    <div class="stat stat-pending{% if not counts.pending %} is-quiet{% endif %}" data-stat="pending">
+      <span class="stat-icon">{{ icon('next', 18) }}</span>
+      <div>
+        <div class="label">Modifs en attente</div>
+        <div class="value" data-stat-value>{{ counts.pending }}</div>
+        <div class="delta">appliquees au prochain deploy</div>
+      </div>
+    </div>
+    <div class="stat stat-commit{% if not counts.new_commit %} is-quiet{% endif %}" data-stat="commit">
+      <span class="stat-icon">{{ icon('git', 18) }}</span>
+      <div>
+        <div class="label">Nouveaux commits</div>
+        <div class="value" data-stat-value>{{ counts.new_commit }}</div>
+        <div class="delta">sur le depot Git, pas encore deployes</div>
+      </div>
     </div>
   </div>
+  {% endif %}
 
   <div class="card" style="margin-bottom:20px">
     <div class="card-h" style="flex-wrap:wrap">
@@ -46,7 +75,7 @@
       <div class="spacer"></div>
       <div class="filter-bar">
         <div class="search-wrap">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          {{ icon('search', 14) }}
           <input class="search-input" id="app-search" placeholder="Rechercher" aria-label="Rechercher" autocomplete="off">
         </div>
         <div class="filter-tabs" id="filter-tabs" role="tablist" aria-label="Filtrer les apps">
@@ -61,7 +90,7 @@
 
     {% if rows %}
     <div class="tbl-wrap">
-      <table class="tbl" id="apps-table">
+      <table class="tbl tbl-apps" id="apps-table">
         <thead>
           <tr>
             <th style="width:28%">App</th>
@@ -81,9 +110,14 @@
           {% set open_url = state.links.public_url or state.links.direct_url %}
           <tr class="row-link" data-name="{{ app.name }}" data-status="{{ state.display_status }}" data-failed="{{ 1 if row.deploy_failed else 0 }}" data-search="{{ (app.name ~ ' ' ~ (app.display_name or '') ~ ' ' ~ (app.source_url or '')) | lower }}">
             <td>
-              <a class="link app-name" href="/apps/{{ app.name }}">{{ app.display_name or app.name }}</a>
-              <div class="app-sub">{{ state.prepared_config.source_url or '-' }} @ {{ state.prepared_config.source_branch or 'branche par defaut' }}</div>
-              <div class="only-sm" style="margin-top:4px" data-pending-mobile>{{ pending_cell(row) }}</div>
+              <div class="app-cell">
+                {{ rt_tile(state.runtime) }}
+                <div>
+                  <a class="link app-name" href="/apps/{{ app.name }}">{{ app.display_name or app.name }}</a>
+                  <div class="app-sub">{{ state.prepared_config.source_url or '-' }} @ {{ state.prepared_config.source_branch or 'branche par defaut' }}</div>
+                  <div class="only-sm" style="margin-top:4px" data-pending-mobile>{{ pending_cell(row) }}</div>
+                </div>
+              </div>
             </td>
             <td>
               {{ status_badge(state.display_status, 'data-app-status="' ~ app.name ~ '"', state.run.next_run) }}
@@ -101,7 +135,7 @@
               <div class="dashboard-row-actions">
                 {% if open_url %}
                 <a class="btn btn-ghost btn-icon" href="{{ open_url }}" target="_blank" rel="noreferrer" aria-label="Ouvrir {{ app.display_name or app.name }}" title="Ouvrir l'app">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>
+                  {{ icon('open', 14) }}
                 </a>
                 {% endif %}
                 {% if state.links.direct_url %}
@@ -114,7 +148,7 @@
             </td>
             <td>
               <a class="btn btn-ghost btn-icon" href="/apps/{{ app.name }}" aria-label="Voir {{ app.display_name or app.name }}">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                {{ icon('chevron', 15) }}
               </a>
             </td>
           </tr>
@@ -124,8 +158,9 @@
     </div>
     <div class="card-b hidden" id="apps-empty-filter" style="text-align:center;color:var(--text-3)">Aucune app ne correspond.</div>
     {% else %}
-    <div class="card-b" style="text-align:center;padding:42px">
-      <h3 style="margin-bottom:8px">Aucune app pour le moment</h3>
+    <div class="card-b empty-state">
+      <img src="/static/logo-icon-transparent.png" width="64" height="64" alt="">
+      <h3>Aucune app pour le moment</h3>
       <p class="muted" style="margin:0 auto 18px;max-width:520px">Colle l'URL d'un depot Git (script Python, site Node ou site statique). NoDock detecte comment le lancer et te montre un recap avant de deployer.</p>
       <a class="btn btn-primary" href="/apps/new">Deployer ma premiere app</a>
     </div>

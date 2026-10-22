@@ -1,5 +1,5 @@
 /* Dashboard (dashboard.html): search, filter tabs and a 10 s refresh of GET /api/v1/apps while the page is visible.
- * The refresh updates badges, chips, counts and the address links; a new or removed app reloads the page. */
+ * The refresh updates badges, chips, the tiles and the address links; a new or removed app reloads the page. */
 (function () {
   const page = document.getElementById('dashboard');
   if (!page || !window.NoDock) return;
@@ -11,12 +11,16 @@
   const emptyFilter = document.getElementById('apps-empty-filter');
   let activeFilter = 'all';
 
+  const RUNTIME_MONOGRAM = { python: 'Py', node: 'JS', static: '</>' };
   const OPEN_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>';
+
+  const isRunning = (status) => status === 'running' || status === 'scheduled';
+  const needsCheck = (status, failed) => status === 'crashed' || status === 'starting' || failed;
 
   function matchesFilter(row, filter) {
     const status = row.dataset.status;
-    if (filter === 'running') return status === 'running' || status === 'scheduled';
-    if (filter === 'check') return status === 'crashed' || status === 'starting' || row.dataset.failed === '1';
+    if (filter === 'running') return isRunning(status);
+    if (filter === 'check') return needsCheck(status, row.dataset.failed === '1');
     if (filter === 'stopped') return status === 'stopped';
     if (filter === 'draft') return status === 'draft';
     return true;
@@ -134,15 +138,32 @@
       pill.className = `rt-pill rt-${runtime.type}`;
       pill.textContent = `${runtime.label}${runtime.version ? ` ${runtime.version}` : ''}${runtime.planned ? ' (prevu)' : ''}`;
     }
+    const tile = row.querySelector('.rt-tile');
+    if (tile && runtime) {
+      tile.className = `rt-tile rt-${runtime.type}`;
+      tile.textContent = RUNTIME_MONOGRAM[runtime.type] || '?';
+      tile.title = runtime.label;
+    }
+  }
+
+  function setTile(name, count, text) {
+    const tile = document.querySelector(`[data-stat="${name}"]`);
+    if (!tile) return;
+    tile.classList.toggle('is-quiet', count === 0);
+    const value = tile.querySelector('[data-stat-value]');
+    if (value) value.textContent = text === undefined ? String(count) : text;
   }
 
   function updateCounts(apps) {
-    const running = apps.filter((app) => app.display_status === 'running' || app.display_status === 'scheduled').length;
-    const draft = apps.filter((app) => app.display_status === 'draft').length;
-    const stat = document.getElementById('stat-running');
-    if (stat) stat.textContent = `${running} / ${apps.length}`;
+    const running = apps.filter((app) => isRunning(app.display_status)).length;
+    const deployed = apps.filter((app) => app.display_status !== 'draft');
+    const draft = apps.length - deployed.length;
+    setTile('running', running, `${running} / ${apps.length}`);
     const delta = document.getElementById('stat-delta');
-    if (delta) delta.textContent = `${apps.length - draft} deployee${apps.length - draft > 1 ? 's' : ''} - ${draft} jamais deployee${draft > 1 ? 's' : ''}`;
+    if (delta) delta.textContent = `${deployed.length} deployee${deployed.length > 1 ? 's' : ''} - ${draft} jamais deployee${draft > 1 ? 's' : ''}`;
+    setTile('check', apps.filter((app) => needsCheck(app.display_status, app.last_deploy_status === 'failed')).length);
+    setTile('pending', deployed.filter((app) => app.has_changes).length);
+    setTile('commit', deployed.filter((app) => app.git_state === 'new_commit').length);
   }
 
   async function refresh() {

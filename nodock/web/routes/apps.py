@@ -60,11 +60,15 @@ class AppRoutes(WebContext):
                     "deploy_failed": bool(last_deploy and last_deploy["status"] == "failed"),
                 }
             )
+        deployed = [row for row in rows if not row["state"]["is_draft"]]
         counts = {
             "total": len(rows),
             "running": len([row for row in rows if row["state"]["display_status"] in {"running", "scheduled"}]),
-            "deployed": len([row for row in rows if not row["state"]["is_draft"]]),
-            "draft": len([row for row in rows if row["state"]["is_draft"]]),
+            "deployed": len(deployed),
+            "draft": len(rows) - len(deployed),
+            "check": len([row for row in rows if row["deploy_failed"] or row["state"]["display_status"] in {"crashed", "starting"}]),
+            "pending": len([row for row in deployed if row["state"]["pending"]["has_changes"]]),
+            "new_commit": len([row for row in deployed if isinstance(row["state"]["git"], dict) and row["state"]["git"].get("state") == "new_commit"]),
         }
         return self.templates.TemplateResponse(
             request,

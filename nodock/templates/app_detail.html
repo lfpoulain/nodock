@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import status_badge, crumb_sep %}
+{% from "_macros.html" import status_badge, crumb_sep, icon, rt_tile %}
 {# The flash messages (?message, ?warning, ?error) are rendered below the task and PM2 banners, not above them. #}
 {% set flash_inline = true %}
 {% block title %}{{ app.display_name or app.name }} - NoDock{% endblock %}
@@ -21,15 +21,13 @@
 {% set config_dot = not state.is_draft and pending.config_changes %}
 {% set variables_dot = not state.is_draft and (pending.env_added or pending.env_changed or pending.env_removed) %}
 <div class="page-wide" id="app-page" data-app="{{ app.name }}" data-scroll-to="{{ scroll_to }}" data-state='{{ state_json | tojson }}' data-pending-count="{{ pending_count }}">
-  <div class="page-head app-detail-head">
+  <div class="page-head app-detail-head rt-{{ runtime.type }}">
     <div class="app-title">
-      <div class="app-title-icon">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 3H8M12 3v4"/></svg>
-      </div>
+      {{ rt_tile(runtime, large=true) }}
       <div class="app-title-copy">
         <div class="app-title-row">
           <h1>{{ app.display_name or app.name }}</h1>
-          {{ status_badge(status, 'id="app-status-badge"', state.run.next_run) }}
+          {{ status_badge(status, 'id="app-status-badge"', state.run.next_run, large=true) }}
           {% if last_deploy and last_deploy.status == 'failed' %}
             {% if last_deploy.job_id %}
             <a class="chip chip-danger" href="/jobs/{{ last_deploy.job_id }}" title="Dernier deploy echoue le {{ last_deploy.started_at | localtime('full') }}">dernier deploy echoue</a>
@@ -49,12 +47,12 @@
       <div class="app-action-group">
         {% if status == 'running' and open_url %}
         <a class="btn" href="{{ open_url }}" target="_blank" rel="noreferrer">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>
+          {{ icon('open', 14) }}
           Ouvrir
         </a>
         {% endif %}
         <a class="btn" href="/apps/{{ app.name }}/logs">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8"/></svg>
+          {{ icon('logs', 14) }}
           Logs
         </a>
         {% if not state.is_draft and not active_job and status in ['running', 'starting', 'scheduled', 'finished', 'stopped', 'crashed'] %}
@@ -62,10 +60,10 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button class="btn" type="submit">
             {% if status in ['running', 'starting', 'scheduled'] %}
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+              {{ icon('pause', 14) }}
               Arreter
             {% else %}
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              {{ icon('play', 14) }}
               {{ 'Relancer' if status in ['crashed', 'finished'] else 'Demarrer' }}
             {% endif %}
           </button>
@@ -73,7 +71,7 @@
         <form method="post" action="/apps/{{ app.name }}/restart">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <button class="btn" type="submit" title="Relance la version deployee ({{ state.deployed.commit_short or 'sans commit connu' }}). N'applique pas les modifications en attente.">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+            {{ icon('restart', 14) }}
             Redemarrer
           </button>
         </form>
@@ -90,7 +88,7 @@
         <a class="btn btn-primary" id="deploy-btn" href="/apps/{{ app.name }}/deploy"
            data-spinner-title="Preparation du recap" data-spinner-text="NoDock lit le depot Git pour comparer avec la version deployee."
            aria-label="Deployer{% if deploy_hint %} ({{ deploy_hint }}){% endif %}" title="Deployer{% if deploy_hint %} ({{ deploy_hint }}){% endif %}">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+          {{ icon('deploy', 14) }}
           Deployer<span class="btn-badge{% if not pending_count %} hidden{% endif %}" id="deploy-badge">{{ pending_count }}</span>
         </a>
         {% endif %}
@@ -126,7 +124,7 @@
 
   <nav class="tabs" id="detail-tabs" aria-label="Sections de l'app">
     {% for key, label in [('overview', 'Apercu'), ('config', 'Configuration'), ('variables', 'Variables'), ('files', 'Fichiers'), ('backups', 'Sauvegardes')] %}
-    <a class="tab{% if active_tab == key %} active{% endif %}" href="/apps/{{ app.name }}?tab={{ key }}"{% if active_tab == key %} aria-current="page"{% endif %}>{{ label }}{% if (key == 'config' and config_dot) or (key == 'variables' and variables_dot) %}<span class="tab-dot" title="modifications en attente"></span>{% endif %}</a>
+    <a class="tab{% if active_tab == key %} active{% endif %}" href="/apps/{{ app.name }}?tab={{ key }}"{% if active_tab == key %} aria-current="page"{% endif %}>{{ icon(key, 15) }}{{ label }}{% if (key == 'config' and config_dot) or (key == 'variables' and variables_dot) %}<span class="tab-dot" title="modifications en attente"></span>{% endif %}</a>
     {% endfor %}
   </nav>
 

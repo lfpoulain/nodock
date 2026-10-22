@@ -1,6 +1,6 @@
 {#- Apercu tab: the four states, last deploy, history, server paths, recent tasks. Needs the frame context
     (app, state, public_url, direct_url) and tab_overview (see AppRoutes._overview_tab_context). -#}
-{% from "_macros.html" import status_badge, deploy_result, chip, when, commit, trigger_label %}
+{% from "_macros.html" import status_badge, deploy_result, chip, when, commit, trigger_label, icon %}
 {% set ov = tab_overview %}
 {% set ov_deployed = state.deployed %}
 {% set ov_pending = state.pending %}
@@ -12,8 +12,8 @@
 {% set ov_pending_count = ov_pending.pending_count if not state.is_draft else 0 %}
   <section class="tab-panel" id="panel-overview">
     <div class="state-strip" id="state-strip">
-      <div class="state-card" id="card-git">
-        <div class="state-title">Depot Git</div>
+      <div class="state-card tone-git" id="card-git">
+        <div class="state-head"><span class="state-icon">{{ icon('git', 17) }}</span><div><div class="state-title">Depot Git</div><div class="state-hint">la source</div></div></div>
         <div class="state-main mono">{{ ov_prepared.source_branch or 'branche par defaut' }}</div>
         {% if state.is_draft %}
         <div class="state-sub">Le dernier commit sera installe au premier deploy.</div>
@@ -26,8 +26,8 @@
         {% endif %}
       </div>
 
-      <div class="state-card" id="card-next">
-        <div class="state-title">Prochain deploy</div>
+      <div class="state-card tone-next{% if state.is_draft or ov_pending.has_changes %} is-attention{% endif %}" id="card-next">
+        <div class="state-head"><span class="state-icon">{{ icon('next', 17) }}</span><div><div class="state-title">Prochain deploy</div><div class="state-hint">enregistre, pas encore applique</div></div></div>
         <div class="state-main">
           {% if state.is_draft %}
             {{ chip('new', 'Premier deploy a faire') }}
@@ -50,8 +50,8 @@
         </div>
       </div>
 
-      <div class="state-card" id="card-deployed">
-        <div class="state-title">Deploye</div>
+      <div class="state-card tone-deployed{% if ov_status == 'crashed' %} is-alert is-attention{% endif %}" id="card-deployed">
+        <div class="state-head"><span class="state-icon">{{ icon('deployed', 17) }}</span><div><div class="state-title">Deploye</div><div class="state-hint">ce qui tourne</div></div></div>
         {% if ov_deployed %}
         <div class="state-main">{{ commit(ov_deployed.commit_hash, ov_deployed.commit_subject or '') }}</div>
         <div class="state-sub">deploye le {{ when(ov_deployed.deployed_at) }}</div>
@@ -74,8 +74,8 @@
         </div>
       </div>
 
-      <div class="state-card" id="card-data">
-        <div class="state-title">Donnees conservees</div>
+      <div class="state-card tone-data" id="card-data">
+        <div class="state-head"><span class="state-icon">{{ icon('data', 17) }}</span><div><div class="state-title">Donnees conservees</div><div class="state-hint">gardees a chaque deploy</div></div></div>
         <div class="state-main">{% if ov.kept_count %}{{ ov.kept_count }} {{ 'fichier conserve' if ov.kept_count == 1 else 'fichiers conserves' }}{% else %}Aucun fichier conserve{% endif %}</div>
         <div class="state-sub">data/ : {{ ov.data_usage.bytes | filesize }}{% if ov.data_usage.truncated %} ou plus{% endif %}</div>
         <div class="state-sub">{% if ov.latest_snapshot %}Derniere sauvegarde : {{ when(ov.latest_snapshot.created_at) }}{% else %}Aucune sauvegarde{% endif %}</div>
@@ -113,7 +113,7 @@
 
     {% if ov_deployed and state.run.mode != 'service' %}
     <div class="card" style="margin-bottom:14px" id="run-card">
-      <div class="card-h"><h3>Execution</h3></div>
+      <div class="card-h"><span class="card-icon">{{ icon('restart', 15) }}</span><h3>Execution</h3></div>
       <div class="card-b">
         <div class="kv">
           <div class="k">Type d'execution</div><div class="v">{{ ui_labels.run_mode.get(state.run.mode, state.run.mode) }}</div>
@@ -130,7 +130,7 @@
 
     {% if ov_last %}
     <div class="card" style="margin-bottom:14px" id="last-deploy">
-      <div class="card-h"><h3>Dernier deploy</h3></div>
+      <div class="card-h"><span class="card-icon">{{ icon('deploy', 15) }}</span><h3>Dernier deploy</h3></div>
       <div class="card-b">
         <div class="kv">
           <div class="k">Resultat</div><div class="v">{{ deploy_result(ov_last.status, ov_last.rolled_back) }}</div>
@@ -162,7 +162,7 @@
     {% endif %}
 
     <div class="card" style="margin-bottom:14px" id="deploy-history">
-      <div class="card-h"><h3>Historique des deploys</h3></div>
+      <div class="card-h"><span class="card-icon">{{ icon('jobs', 15) }}</span><h3>Historique des deploys</h3></div>
       {% if ov.history %}
       <div class="tbl-wrap">
         <table class="tbl">
@@ -189,7 +189,7 @@
     </div>
 
     <details class="card" style="margin-bottom:14px" id="server-paths">
-      <summary class="card-h" style="cursor:pointer"><h3>Emplacements sur le serveur</h3></summary>
+      <summary class="card-h" style="cursor:pointer"><span class="card-icon">{{ icon('files', 15) }}</span><h3>Emplacements sur le serveur</h3></summary>
       <div class="card-b">
         <div class="kv">
           <div class="k">Dossier de l'app</div><div class="v mono">{{ ov.paths.root }}</div>
@@ -206,7 +206,7 @@
     </details>
 
     <div class="row" style="justify-content:space-between;margin-bottom:12px">
-      <h2 style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-4)">Taches recentes</h2>
+      <h2 class="section-title">Taches recentes</h2>
       <a class="btn btn-ghost btn-sm" href="/jobs">Tout voir</a>
     </div>
     {% with jobs = ov.jobs %}{% include "jobs_table.html" %}{% endwith %}
