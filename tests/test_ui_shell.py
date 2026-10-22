@@ -404,7 +404,8 @@ class AppFrameTests(ShellTestCase):
         self.assertIn('class="btn-badge" id="deploy-badge">3<', html)
         self.assertIn("Deployer (3 modifications en attente)", html)
         self.assertEqual(html.count('class="tab-dot"'), 2)
-        for line in ("Port : ", "Variables : 1 nouveau, 1 modifie"):
+        # Prochain deploy panel: one line per changed field, then the variable counts.
+        for line in ("Port : ", ">1 nouveau, 1 modifie<"):
             self.assertIn(line, html)
         self.assertIn("Voir le recap", html)
         self.assertNotIn("Identique au deploye", html)

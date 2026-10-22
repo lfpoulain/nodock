@@ -90,6 +90,19 @@
         branchesFor = ''; // the field stays usable by typing
       }
     });
+
+    // The sticky save bar says whether something is waiting to be saved (same events as the dirty guard).
+    const status = form.querySelector('[data-dirty-status]');
+    if (status) {
+      const bar = status.parentElement;
+      const show = (dirty) => {
+        status.textContent = dirty ? status.dataset.dirty : status.dataset.clean;
+        bar.classList.toggle('is-dirty', dirty);
+      };
+      form.addEventListener('input', () => show(true));
+      form.addEventListener('change', () => show(true));
+      form.addEventListener('reset', () => show(false));
+    }
   }
 
   // --- nodock.yml of the repository (card of the Configuration tab) -------------------------------

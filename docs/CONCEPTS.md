@@ -4,7 +4,10 @@ NoDock lance un script Python, un petit site Node ou un site statique depuis un 
 Git, sur un serveur Debian/Ubuntu, **sans Docker**. Chaque app reçoit son runtime
 (Python standalone ou Node officiel), son environnement, son port et un process PM2.
 
-Tout l'usage repose sur **quatre états**, affichés côte à côte en haut de chaque app.
+Tout l'usage repose sur **quatre états**. L'aperçu de chaque app les présente en deux
+questions : **Déployé** (ce qui tourne en ce moment) à côté de **Prochain deploy** (ce que
+le bouton Deployer va appliquer : nouveau commit du dépôt Git, configuration et variables
+enregistrées). Les **données conservées** sont affichées à part : aucun deploy n'y touche.
 
 | État | Ce que c'est | Où c'est stocké |
 | --- | --- | --- |

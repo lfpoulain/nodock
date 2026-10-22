@@ -66,7 +66,7 @@ arrêtée après un reboot du serveur ; une app en marche est relancée automati
 
 Par défaut une app est un **service** : PM2 la relance si elle s'arrête. Pour un script
 qui se termine (rapport, import, sauvegarde), choisis le **type d'exécution** dans
-Configuration (section Lancement) :
+Configuration (section Exécution et port) :
 
 | Type | Comportement | Statut affiché |
 | --- | --- | --- |
@@ -79,17 +79,20 @@ par exemple `"0 3 * * *"`. `Arreter` suspend aussi la planification.
 
 ## Configuration
 
-L'onglet **Configuration** contient :
+L'onglet **Configuration** est rangé selon le moment où un réglage s'applique (le menu
+de gauche suit les mêmes groupes) :
 
-- **Prochain deploy** : dépôt et branche, langage et version, commande de démarrage,
-  port. Les **Options avancées** regroupent le gestionnaire de paquets, les commandes
-  d'installation, de build et d'avant démarrage, et les processus supplémentaires.
-  Un champ modifié affiche `modifie - deploye : <valeur>`.
-- **Outils** : les binaires aqua de l'app (voir plus bas).
-- **Nom et adresse** : nom affiché et sous-domaine, **appliqués immédiatement**.
-- **nodock.yml du dépôt** : s'il diffère du prochain deploy, **Comparer et importer**
-  l'ouvre dans l'éditeur avec un diff.
-- **Zone danger** : redéployer en effaçant les données, supprimer l'app.
+- **Prochain deploy** : **Dépôt Git** (dépôt et branche), **Lancement** (langage, version,
+  commande de démarrage), **Exécution et port**, **Options avancées** (gestionnaire de
+  paquets, commandes d'installation, de build et d'avant démarrage, processus
+  supplémentaires) et **Outils** (binaires aqua, voir plus bas). Un champ modifié affiche
+  `modifie - deploye : <valeur>`. La barre d'enregistrement reste visible en bas de l'écran
+  et signale les modifications non enregistrées.
+- **Tout de suite** : **Nom et adresse** (nom affiché et sous-domaine) et le lien vers les
+  **fichiers conservés**, appliqués sans deploy.
+- **Autres** : **nodock.yml du dépôt** (s'il diffère du prochain deploy, **Comparer et
+  importer** l'ouvre dans l'éditeur avec un diff) et **Zone danger** (redéployer en
+  effaçant les données, supprimer l'app).
 
 **Modifier en YAML** ouvre l'éditeur `nodock.yml`. Il vérifie la syntaxe en direct, signale
 les clés ignorées et montre l'écart avec la version déployée.

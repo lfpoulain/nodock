@@ -1,7 +1,7 @@
 {#- Outils card of the Configuration tab: aqua packages (one row each, state against what is deployed), guided add,
     suggestions from the code, server binaries and the text fallback. Needs `app`, `csrf_token` and `tab_config`
     (tab_config.tools comes from ToolRoutes._tools_card_context). Actions post to /apps/<app>/tools. -#}
-{% from "_macros.html" import scope_chip, chip %}
+{% from "_macros.html" import scope_chip, chip, icon %}
 {% set tl = tab_config.tools %}
 {% set tool_form_action = '/apps/' ~ app.name ~ '/tools' %}
 {% macro recap_fields() -%}
@@ -18,10 +18,11 @@
   <button class="{{ cls }}" type="submit"{% if title %} title="{{ title }}"{% endif %}>{{ label }}</button>
 </form>
 {%- endmacro %}
-<div class="card" id="tools" style="margin-bottom:18px" data-tools-card
+<div class="card" id="tools" data-tools-card
      data-info-url="/api/v1/aqua/info" data-search-url="/api/v1/aqua/search" data-versions-url="/api/v1/aqua/versions"
      data-test-url="/api/v1/apps/{{ app.name }}/tools/test">
   <div class="card-h" style="flex-wrap:wrap">
+    <span class="card-icon">{{ icon('runtimes', 15) }}</span>
     <h3>Outils</h3>
     {{ scope_chip('next') }}
     <span class="sub">binaires installes par aqua, sans apt ni root</span>

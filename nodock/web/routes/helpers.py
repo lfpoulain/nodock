@@ -265,8 +265,9 @@ class RouteHelpers(WebContext):
         return {"status": run.status, "exit_code": run.exit_code, "started_at": run.started_at}
 
     def pending_summary(self, pending: dict[str, object]) -> dict[str, object]:
-        """Short descriptions of the pending changes: `lines` (config fields, then variables), `title` for a chip."""
-        lines = [
+        """Short descriptions of the pending changes: `config` (one line per field), `variables` (counts, or ""),
+        `title` for a chip."""
+        config = [
             f"{label} : {_short_value(old)} -> {_short_value(new)}" for _key, label, old, new in pending["config_changes"]
         ]
         counts = [
@@ -275,12 +276,14 @@ class RouteHelpers(WebContext):
             (len(pending["env_removed"]), "supprime", "supprimes"),
         ]
         variables = sum(count for count, _one, _many in counts)
-        if variables:
-            lines.append("Variables : " + ", ".join(f"{c} {one if c == 1 else many}" for c, one, many in counts if c))
         titles = [label for _key, label, _old, _new in pending["config_changes"]]
         if variables:
             titles.append(f"{variables} variable{'s' if variables > 1 else ''}")
-        return {"lines": lines[:3], "extra": max(len(lines) - 3, 0), "title": ", ".join(titles)}
+        return {
+            "config": config,
+            "variables": ", ".join(f"{c} {one if c == 1 else many}" for c, one, many in counts if c),
+            "title": ", ".join(titles),
+        }
 
     def app_links(
         self, instance_config: InstanceConfig, request_host: str, app_row: App, state: dict[str, object],
