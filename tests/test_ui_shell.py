@@ -374,6 +374,9 @@ class AppFrameTests(ShellTestCase):
         ):
             self.assertIn(expected, html)
         self.assertNotIn('id="pending-bar"', html)
+        # Nothing pending: one compact card instead of the two panels.
+        self.assertIn('class="state-summary" id="state-strip"', html)
+        self.assertNotIn('class="deploy-flow"', html)
         danger = self.get("/apps/sample?tab=config")
         for expected in ("Vider le dossier persistant", "Deployer en vidant data/", "/apps/sample/deploy?reset_data=1"):
             self.assertIn(expected, danger)
@@ -409,6 +412,7 @@ class AppFrameTests(ShellTestCase):
             self.assertIn(line, html)
         self.assertIn("Voir le recap", html)
         self.assertNotIn("Identique au deploye", html)
+        self.assertIn('class="deploy-flow" id="state-strip"', html)
         other_tab = self.get("/apps/sample?tab=files")
         self.assertIn('class="tab active" href="/apps/sample?tab=files"', other_tab)
         self.assertIn('id="panel-files"', other_tab)

@@ -1299,6 +1299,7 @@ select.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 .tone-next { --st: var(--amber); }
 .tone-deployed { --st: var(--green); }
 .tone-data { --st: var(--sky); }
+.tone-muted { --st: var(--text-3); }
 .deploy-flow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 14px; }
 .flow-panel {
   min-width: 0;
@@ -1317,6 +1318,7 @@ select.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 .flow-head > .chip { margin-left: auto; }
 .flow-icon,
 .flow-row-icon,
+.summary-icon,
 .card-icon {
   flex: 0 0 auto;
   display: grid;
@@ -1362,6 +1364,15 @@ select.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 }
 .data-facts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-left: auto; color: var(--text-2); font-size: 13px; }
 .data-strip > .btn { margin-left: 4px; }
+/* Nothing pending: Deploye, Prochain deploy and the persistent folder as three slim rows of one card. */
+.state-summary { margin-bottom: 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.summary-row { display: grid; grid-template-columns: auto 128px minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 11px 16px; }
+.summary-row + .summary-row { border-top: 1px solid var(--border); }
+.summary-row.is-alert { --st: var(--red); }
+.summary-icon { width: 26px; height: 26px; border-radius: 7px; }
+.summary-label { color: var(--text); font-size: 13.5px; font-weight: 650; }
+.summary-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-width: 0; color: var(--text-2); font-size: 13px; }
+.summary-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border: 1px solid var(--border-2); border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; vertical-align: middle; }
 .chip-pending { color: var(--amber-text); background: var(--amber-soft); border-color: var(--amber-line); }
@@ -1402,6 +1413,9 @@ select.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 
 @media (max-width: 680px) {
   .deploy-flow { grid-template-columns: 1fr; gap: 12px; }
+  .summary-row { grid-template-columns: auto minmax(0, 1fr); }
+  .summary-main,
+  .summary-actions { grid-column: 1 / -1; justify-content: flex-start; }
   .data-facts { margin-left: 0; }
   .app-actions { display: flex; flex-wrap: wrap; }
   .app-actions .app-action-group { display: contents; }

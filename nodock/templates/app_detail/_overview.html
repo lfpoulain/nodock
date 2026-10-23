@@ -11,8 +11,65 @@
 {% set ov_open_url = public_url or direct_url %}
 {% set ov_pending_count = ov_pending.pending_count if not state.is_draft else 0 %}
   <section class="tab-panel" id="panel-overview">
-    {#- Two questions, side by side: what runs now (Deploye) and what the Deployer button will change (Prochain deploy,
-        fed by the Git branch and by the saved configuration and variables). The kept data sit apart: no deploy touches them. -#}
+    {#- What runs now (Deploye), what the Deployer button will change (Prochain deploy: Git commit, saved configuration
+        and variables) and the persistent folder, which no deploy touches. When nothing is pending, the three fit in one
+        compact card; pending changes or a first deploy open the two panels. Git hooks (data-git-*) live in git_line(). -#}
+    {% set ov_quiet = not state.is_draft and not ov_pending.has_changes %}
+    {% macro deployed_facts() -%}
+      <span>deploye le {{ when(ov_deployed.deployed_at) }}</span>
+      <span class="rt-pill rt-{{ state.runtime.type }}">{{ state.runtime.label }}{% if state.runtime.version %} {{ state.runtime.version }}{% endif %}</span>
+      {% if ov_deployed.config.port %}<span class="mono">Port {{ ov_deployed.config.port }}</span>{% endif %}
+      {% set tool_count = (ov_deployed.config.tool_packages | length) + (ov_deployed.config.system_tools | length) %}
+      {% if tool_count %}<span id="deployed-tools"><a href="/apps/{{ app.name }}?tab=config#tools">{{ tool_count }} outil{{ 's' if tool_count > 1 }}</a></span>{% endif %}
+    {%- endmacro %}
+    {% macro deployed_actions() -%}
+      {% if ov_status == 'running' and ov_open_url %}
+      <a class="btn btn-sm" href="{{ ov_open_url }}" target="_blank" rel="noreferrer">{{ icon('open', 13) }} Ouvrir l'app</a>
+      {% endif %}
+      <a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}/logs">{{ icon('logs', 13) }} Voir les logs</a>
+    {%- endmacro %}
+    {% macro git_line() -%}
+      Dernier commit <span class="mono" data-git-commit>verification...</span> <span data-git-chip></span>
+      <span class="flow-row-hint"><span data-git-checked></span> <button class="link-btn" type="button" data-git-refresh>Verifier a nouveau</button></span>
+    {%- endmacro %}
+    {% macro data_facts() -%}
+      <span>{% if ov.kept_count %}{{ ov.kept_count }} {{ 'fichier conserve' if ov.kept_count == 1 else 'fichiers conserves' }}{% else %}Aucun fichier conserve{% endif %}</span>
+      <span>data/ : {{ ov.data_usage.bytes | filesize }}{% if ov.data_usage.truncated %} ou plus{% endif %}</span>
+      <span>{% if ov.latest_snapshot %}Derniere sauvegarde : {{ when(ov.latest_snapshot.created_at) }}{% else %}Aucune sauvegarde{% endif %}</span>
+    {%- endmacro %}
+
+    {% if ov_quiet %}
+    <div class="state-summary" id="state-strip">
+      <div class="summary-row tone-deployed{% if ov_status == 'crashed' %} is-alert{% endif %}" id="card-deployed">
+        <span class="summary-icon">{{ icon('deployed', 15) }}</span>
+        <div class="summary-label">Deploye</div>
+        <div class="summary-main">
+          {{ status_badge(ov_status) }}
+          <span class="flow-commit">{{ commit(ov_deployed.commit_hash, ov_deployed.commit_subject or '') }}</span>
+          {{ deployed_facts() }}
+        </div>
+        <div class="summary-actions">{{ deployed_actions() }}</div>
+      </div>
+      <div class="summary-row tone-muted" id="card-next">
+        <span class="summary-icon">{{ icon('check', 15) }}</span>
+        <div class="summary-label">Prochain deploy</div>
+        <div class="summary-main">
+          <span data-same-chip>{{ chip('ok', 'Identique au deploye') }}</span>
+          <span id="card-git">Depot Git <span class="mono">{{ ov_prepared.source_branch or 'branche par defaut' }}</span> : {{ git_line() }}</span>
+        </div>
+        <div class="summary-actions">
+          <a class="btn btn-sm btn-primary" href="/apps/{{ app.name }}/deploy" data-git-recap hidden>Voir le recap</a>
+          <a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}?tab=config">{{ icon('config', 13) }} Modifier la configuration</a>
+        </div>
+      </div>
+      <div class="summary-row tone-data" id="card-data">
+        <span class="summary-icon">{{ icon('data', 15) }}</span>
+        <div class="summary-label">Dossier persistant</div>
+        <div class="summary-main">{{ data_facts() }}</div>
+        <div class="summary-actions"><a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}?tab=files&amp;root=data">Voir les fichiers</a></div>
+      </div>
+    </div>
+    {% else %}
     <div class="deploy-flow" id="state-strip">
       <section class="flow-panel tone-deployed{% if ov_status == 'crashed' %} is-alert{% endif %}" id="card-deployed">
         <header class="flow-head">
@@ -23,35 +80,22 @@
         {% if ov_deployed %}
         <div class="flow-body">
           <div class="flow-commit">{{ commit(ov_deployed.commit_hash, ov_deployed.commit_subject or '') }}</div>
-          <div class="flow-facts">
-            <span>deploye le {{ when(ov_deployed.deployed_at) }}</span>
-            <span class="rt-pill rt-{{ state.runtime.type }}">{{ state.runtime.label }}{% if state.runtime.version %} {{ state.runtime.version }}{% endif %}</span>
-            {% if ov_deployed.config.port %}<span class="mono">Port {{ ov_deployed.config.port }}</span>{% endif %}
-            {% set ov_tool_count = (ov_deployed.config.tool_packages | length) + (ov_deployed.config.system_tools | length) %}
-            {% if ov_tool_count %}<span id="deployed-tools"><a href="/apps/{{ app.name }}?tab=config#tools">{{ ov_tool_count }} outil{{ 's' if ov_tool_count > 1 }}</a></span>{% endif %}
-          </div>
+          <div class="flow-facts">{{ deployed_facts() }}</div>
         </div>
         {% else %}
         <div class="flow-body flow-empty">Rien n'est deploye pour l'instant.</div>
         {% endif %}
-        <footer class="flow-foot">
-          {% if ov_status == 'running' and ov_open_url %}
-          <a class="btn btn-sm" href="{{ ov_open_url }}" target="_blank" rel="noreferrer">{{ icon('open', 13) }} Ouvrir l'app</a>
-          {% endif %}
-          <a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}/logs">{{ icon('logs', 13) }} Voir les logs</a>
-        </footer>
+        <footer class="flow-foot">{{ deployed_actions() }}</footer>
       </section>
 
-      <section class="flow-panel tone-next{% if state.is_draft or ov_pending.has_changes %} is-pending{% endif %}" id="card-next">
+      <section class="flow-panel tone-next is-pending" id="card-next">
         <header class="flow-head">
           <span class="flow-icon">{{ icon('next', 17) }}</span>
           <div class="flow-title"><h3>Prochain deploy</h3><p>ce que le bouton Deployer va appliquer</p></div>
           {% if state.is_draft %}
             {{ chip('new', 'Premier deploy a faire') }}
-          {% elif ov_pending.has_changes %}
-            {{ chip('pending', ov_pending_count ~ (' modification en attente' if ov_pending_count == 1 else ' modifications en attente')) }}
           {% else %}
-            {{ chip('ok', 'Identique au deploye') }}
+            {{ chip('pending', ov_pending_count ~ (' modification en attente' if ov_pending_count == 1 else ' modifications en attente')) }}
           {% endif %}
         </header>
         <div class="flow-body flow-rows">
@@ -62,8 +106,7 @@
               {% if state.is_draft %}
               <div class="flow-row-value">Le dernier commit sera installe au premier deploy.</div>
               {% else %}
-              <div class="flow-row-value">Dernier commit <span class="mono" data-git-commit>verification...</span> <span data-git-chip></span></div>
-              <div class="flow-row-hint"><span data-git-checked></span> <button class="link-btn" type="button" data-git-refresh>Verifier a nouveau</button></div>
+              <div class="flow-row-value">{{ git_line() }}</div>
               {% endif %}
             </div>
           </div>
@@ -96,9 +139,7 @@
           </div>
         </div>
         <footer class="flow-foot">
-          {% if state.is_draft or ov_pending.has_changes %}
           <a class="btn btn-sm btn-primary" href="/apps/{{ app.name }}/deploy">Voir le recap</a>
-          {% endif %}
           <a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}?tab=config">{{ icon('config', 13) }} Modifier la configuration</a>
         </footer>
       </section>
@@ -107,13 +148,10 @@
     <section class="data-strip tone-data" id="card-data">
       <span class="flow-icon">{{ icon('data', 17) }}</span>
       <div class="flow-title"><h3>Dossier persistant</h3><p>data/ : jamais remplace par un deploy</p></div>
-      <div class="data-facts">
-        <span>{% if ov.kept_count %}{{ ov.kept_count }} {{ 'fichier conserve' if ov.kept_count == 1 else 'fichiers conserves' }}{% else %}Aucun fichier conserve{% endif %}</span>
-        <span>data/ : {{ ov.data_usage.bytes | filesize }}{% if ov.data_usage.truncated %} ou plus{% endif %}</span>
-        <span>{% if ov.latest_snapshot %}Derniere sauvegarde : {{ when(ov.latest_snapshot.created_at) }}{% else %}Aucune sauvegarde{% endif %}</span>
-      </div>
+      <div class="data-facts">{{ data_facts() }}</div>
       <a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}?tab=files&amp;root=data">Voir les fichiers</a>
     </section>
+    {% endif %}
 
     {% set crash_block %}
       <div id="crash-block">

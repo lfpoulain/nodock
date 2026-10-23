@@ -78,7 +78,11 @@
       gitChip.replaceChildren(chip);
     }
     if (gitChecked) gitChecked.textContent = `verifie a ${checkedLabel(result)}`;
-    setDeployBadge(result.state === 'new_commit');
+    // Compact overview (nothing pending): a new commit is something to deploy after all.
+    const newCommit = result.state === 'new_commit';
+    page.querySelectorAll('[data-git-recap]').forEach((link) => { link.hidden = !newCommit; });
+    page.querySelectorAll('[data-same-chip]').forEach((chip) => { chip.hidden = newCommit; });
+    setDeployBadge(newCommit);
   }
 
   async function loadGit(refresh) {

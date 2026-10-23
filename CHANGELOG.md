@@ -2,6 +2,13 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
+## [1.2.1] — 2026-10-23
+
+- Aperçu plus compact quand rien n'attend : Déployé, Prochain deploy et le dossier persistant
+  tiennent sur trois lignes d'une seule carte. Les deux grands panneaux reviennent dès qu'une
+  modification attend ou pour le premier deploy ; un nouveau commit détecté sur le dépôt fait
+  apparaître « Voir le récap ».
+
 ## [1.2.0] — 2026-10-22
 
 Nouvelle interface, plus lisible et moins austère.
