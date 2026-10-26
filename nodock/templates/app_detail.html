@@ -17,6 +17,8 @@
 {% set status = state.display_status %}
 {% set deploy_job = active_job and active_job.kind == 'deploy' %}
 {% set pending_count = pending.pending_count if not state.is_draft else 0 %}
+{#- The Deployer badge also counts a new commit already seen by the last Git check (app-detail.js refreshes it). -#}
+{% set badge_count = pending_count + (1 if state.git and state.git.get('state') == 'new_commit' else 0) %}
 {% set open_url = public_url or direct_url %}
 {% set config_dot = not state.is_draft and pending.config_changes %}
 {% set variables_dot = not state.is_draft and (pending.env_added or pending.env_changed or pending.env_removed) %}
@@ -89,7 +91,7 @@
            data-spinner-title="Preparation du recap" data-spinner-text="NoDock lit le depot Git pour comparer avec la version deployee."
            aria-label="Deployer{% if deploy_hint %} ({{ deploy_hint }}){% endif %}" title="Deployer{% if deploy_hint %} ({{ deploy_hint }}){% endif %}">
           {{ icon('deploy', 14) }}
-          Deployer<span class="btn-badge{% if not pending_count %} hidden{% endif %}" id="deploy-badge">{{ pending_count }}</span>
+          Deployer<span class="btn-badge{% if not badge_count %} hidden{% endif %}" id="deploy-badge">{{ badge_count }}</span>
         </a>
         {% endif %}
       </div>

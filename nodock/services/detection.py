@@ -4,9 +4,9 @@ import json
 import re
 import shlex
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, TypeVar
 
 from nodock.services.nodock_config import CONFIG_FILENAMES, NodockConfig, parse_nodock_config_text
 
@@ -607,6 +607,22 @@ def _shell_join_preserving_runtime_vars(parts: list[str]) -> str:
 def static_start_command(directory: str | Path = ".") -> str:
     clean_directory = str(directory or ".")
     return f"python -m http.server $PORT --bind 0.0.0.0 --directory {shlex.quote(clean_directory)}"
+
+
+class _StartConfig(Protocol):
+    runtime_type: str | None
+    start_command: str | None
+
+
+StartConfigT = TypeVar("StartConfigT", bound=_StartConfig)
+
+
+def with_static_start(config: StartConfigT) -> StartConfigT:
+    """A static site without start command runs the built-in file server. The deploy plan and the pending-changes
+    check both see it with that command, so a fresh deploy never looks modified."""
+    if config.runtime_type == "static" and not (config.start_command or "").strip():
+        return replace(config, start_command=static_start_command())
+    return config
 
 
 def static_command_with_python_binary(

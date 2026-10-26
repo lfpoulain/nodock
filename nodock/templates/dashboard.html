@@ -97,7 +97,6 @@
             <th>Etat</th>
             <th>Deploye</th>
             <th class="col-opt">En attente</th>
-            <th class="col-opt">Langage</th>
             <th>Adresse</th>
             <th style="width:44px"></th>
           </tr>
@@ -114,7 +113,10 @@
                 {{ rt_tile(state.runtime) }}
                 <div>
                   <a class="link app-name" href="/apps/{{ app.name }}">{{ app.display_name or app.name }}</a>
-                  <div class="app-sub">{{ state.prepared_config.source_url or '-' }} @ {{ state.prepared_config.source_branch or 'branche par defaut' }}</div>
+                  <div class="app-sub">
+                    <span data-runtime><span class="rt-pill rt-{{ state.runtime.type }}">{{ state.runtime.label }}{% if state.runtime.version %} {{ state.runtime.version }}{% endif %}{% if state.runtime.planned %} (prevu){% endif %}</span></span>
+                    <span class="app-source">{{ state.prepared_config.source_url or '-' }} @ {{ state.prepared_config.source_branch or 'branche par defaut' }}</span>
+                  </div>
                   <div class="only-sm" style="margin-top:4px" data-pending-mobile>{{ pending_cell(row) }}</div>
                 </div>
               </div>
@@ -127,9 +129,6 @@
               {% if state.deployed %}{{ commit(state.deployed.commit_hash) }} <span class="muted" style="font-size:12px">{{ when(state.deployed.deployed_at) }}</span>{% else %}<span class="muted">-</span>{% endif %}
             </td>
             <td class="col-opt" data-pending>{{ pending_cell(row) }}</td>
-            <td class="col-opt" data-runtime>
-              <span class="rt-pill rt-{{ state.runtime.type }}">{{ state.runtime.label }}{% if state.runtime.version %} {{ state.runtime.version }}{% endif %}{% if state.runtime.planned %} (prevu){% endif %}</span>
-            </td>
             <td data-address>
               {% if state.display_status == 'running' and (open_url or state.links.direct_url) %}
               <div class="dashboard-row-actions">

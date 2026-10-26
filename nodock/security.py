@@ -5,6 +5,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import secrets
 import time
 from dataclasses import dataclass
@@ -26,6 +27,9 @@ SESSION_MAX_AGE = 60 * 60 * 12
 PBKDF2_ITERATIONS = 260_000
 MIN_ADMIN_PASSWORD_LENGTH = 8
 LOGIN_EXPIRED_URL = "/login?expired=1"
+LOGIN_MAX_FAILURES = 5
+LOGIN_WINDOW_SECONDS = 15 * 60
+LOGIN_TRACKED_ADDRESSES = 1024
 _NO_SESSION = object()
 
 
@@ -34,6 +38,46 @@ class SessionPayload:
     username: str
     csrf: str
     issued_at: int
+
+
+class LoginThrottle:
+    """Failed logins per client address. After `max_failures` within `window` seconds the address must wait,
+    even with the right password, until the oldest of those failures leaves the window.
+
+    In memory only: a restart forgets it. Behind a reverse proxy every client shares the proxy address.
+    """
+
+    def __init__(self, max_failures: int = LOGIN_MAX_FAILURES, window: float = LOGIN_WINDOW_SECONDS) -> None:
+        self.max_failures = max_failures
+        self.window = window
+        self._failures: dict[str, list[float]] = {}
+
+    def _recent(self, address: str, now: float) -> list[float]:
+        recent = [moment for moment in self._failures.get(address, []) if now - moment < self.window]
+        if recent:
+            self._failures[address] = recent
+        else:
+            self._failures.pop(address, None)
+        return recent
+
+    def retry_after(self, address: str, now: float | None = None) -> int:
+        """Seconds before `address` may try again; 0 when it may try now."""
+        now = time.monotonic() if now is None else now
+        recent = self._recent(address, now)
+        if len(recent) < self.max_failures:
+            return 0
+        return max(1, math.ceil(self.window - (now - recent[-self.max_failures])))
+
+    def failed(self, address: str, now: float | None = None) -> None:
+        now = time.monotonic() if now is None else now
+        if address not in self._failures and len(self._failures) >= LOGIN_TRACKED_ADDRESSES:
+            # Bounded memory: forget the address whose last failure is the oldest.
+            oldest = min(self._failures, key=lambda key: self._failures[key][-1])
+            del self._failures[oldest]
+        self._failures[address] = [*self._recent(address, now), now][-self.max_failures:]
+
+    def succeeded(self, address: str) -> None:
+        self._failures.pop(address, None)
 
 
 def hash_password(password: str) -> str:

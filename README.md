@@ -1,16 +1,54 @@
-<p align="center"><img src="docs/logo.png" alt="NoDock" width="220"></p>
+<p align="center"><img src="docs/logo.png" alt="NoDock" width="200"></p>
 
-# NoDock
+<p align="center"><b>Deploy Python scripts, small Node apps and static sites from Git to one Debian/Ubuntu server.<br>
+No Docker, and you always know what is running.</b></p>
 
-**Déployer un script Python, un petit site Node ou un site statique depuis Git, sur un
-serveur Debian/Ubuntu, sans Docker, et toujours savoir ce qui tourne.**
+<p align="center">
+  <a href="https://github.com/lfpoulain/nodock/actions/workflows/tests.yml"><img src="https://github.com/lfpoulain/nodock/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <img src="https://img.shields.io/badge/python-3.12%2B-3b82f6" alt="Python 3.12+">
+  <img src="https://img.shields.io/badge/platform-Debian%20%7C%20Ubuntu-22c7ee" alt="Debian / Ubuntu">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-34d399" alt="MIT license"></a>
+</p>
+
+<p align="center"><a href="#english">English</a> · <a href="#français">Français</a></p>
+
+<p align="center"><img src="docs/screenshots/dashboard.png" alt="NoDock dashboard: running apps, apps to check, pending changes and new commits" width="900"></p>
+
+## English
+
+NoDock is a small web dashboard for a single server. Paste a Git URL: NoDock detects how to
+run the app, shows you a recap, then deploys it with its own runtime, environment, port and
+PM2 process. Files stay files and logs stay logs: nothing is hidden in an image.
+
+- **No Docker** for a bot, a scheduled script or a small API: less memory, nothing to
+  rebuild, debugging straight on the host.
+- **Reproducible without the host**: each app gets a standalone Python or an official Node
+  (SHA-256 checked), its own venv or npm, and pinned CLI tools (`yq`, `ffmpeg`…) through
+  [aqua](https://aquaproj.github.io), without `apt`.
+- **Readable**: each app shows the version online and, right above it, what an update would
+  bring: the new commits (subject, author, date) and your saved settings. Saving never
+  changes what runs; every deploy goes through a recap.
+- **Recoverable**: automatic rollback when a deploy fails, a backup before each deploy,
+  restores (down to a full copy of the venv), and apps restarted after a reboot.
+
+```bash
+git clone https://github.com/lfpoulain/nodock.git
+cd nodock
+sudo bash scripts/install.sh    # prints the generated admin password at the end
+```
+
+Then open `http://<server-ip>:8080`. The interface and the documentation are in French.
+Read [SECURITY.md](SECURITY.md) before installing: NoDock runs trusted code on its host and
+belongs on a local network.
+
+## Français
 
 NoDock est un tableau de bord web pour un seul serveur. Tu colles l'URL d'un dépôt Git,
 NoDock détecte comment lancer l'app, te montre un récap, puis la déploie avec son propre
 runtime, son environnement, son port et un process PM2. Les fichiers restent des fichiers,
 les logs restent des logs : rien n'est caché dans une image.
 
-## Pourquoi NoDock
+### Pourquoi NoDock
 
 - **Pas de Docker** pour un bot, un script planifié ou une petite API : moins de mémoire,
   rien à reconstruire, débogage direct sur l'hôte.
@@ -24,7 +62,15 @@ les logs restent des logs : rien n'est caché dans une image.
 - **Récupérable** : retour arrière automatique si un deploy échoue, sauvegarde avant chaque
   deploy, restauration (jusqu'à la copie complète du venv), relance des apps après un reboot.
 
-## Ce que NoDock sait faire
+### En images
+
+| Aperçu d'une app | Récap avant deploy |
+| --- | --- |
+| <img src="docs/screenshots/overview.png" alt="Carte Version : nouveaux commits et réglages au-dessus de la version en ligne"> | <img src="docs/screenshots/deploy-recap.png" alt="Récap du deploy : commits, configuration et variables"> |
+| **Configuration** | **Sur mobile** |
+| <img src="docs/screenshots/configuration.png" alt="Configuration rangée par moment d'application"> | <p align="center"><img src="docs/screenshots/mobile.png" alt="Aperçu d'une app sur mobile" width="260"></p> |
+
+### Ce que NoDock sait faire
 
 | | |
 | --- | --- |
@@ -33,29 +79,31 @@ les logs restent des logs : rien n'est caché dans une image.
 | Processus | un process public sur `$PORT`, plus des workers ou API en `start.processes` |
 | Configuration | formulaire, éditeur `nodock.yml` avec validation, import du `nodock.yml` du dépôt |
 | Variables | fichier `.env` hors dépôt, masquées dans l'UI, suggestions depuis `.env.example` |
-| Données | dossier `data/` et fichiers conservés entre les deploys (base SQLite, uploads…) |
+| Données | dossier persistant `data/` et fichiers conservés entre les deploys (base SQLite, uploads…) |
 | Sauvegardes | avant chaque deploy et à la demande, restauration normale ou copie complète |
 | Outils | binaires par app via aqua (version figée, test, suggestions d'après le code) |
 | Accès | sous-domaine par app (template d'URL) et lien IP:port |
 
-## Démarrage rapide
+### Démarrage rapide
 
 Sur un serveur Debian/Ubuntu avec `systemd` :
 
 ```bash
 git clone https://github.com/lfpoulain/nodock.git
 cd nodock
-sudo env NODOCK_ADMIN_PASSWORD='change-me' bash scripts/install.sh
+sudo bash scripts/install.sh
 ```
 
-Ouvre `http://<ip-du-serveur>:8080`, connecte-toi (`admin` / `change-me`), puis
-**Nouvelle app** → colle l'URL Git → **Continuer** → **Lancer le premier deploy**.
-Si aucun Python ou Node n'est installé, le premier deploy installe la version recommandée.
+L'installateur affiche à la fin le mot de passe `admin` qu'il a généré (pour choisir le tien :
+`sudo env NODOCK_ADMIN_PASSWORD='...' bash scripts/install.sh`). Ouvre
+`http://<ip-du-serveur>:8080`, connecte-toi, puis **Nouvelle app** → colle l'URL Git →
+**Continuer** → **Lancer le premier deploy**. Si aucun Python ou Node n'est installé, le
+premier deploy installe la version recommandée.
 
 Le détail de l'installation, des mises à jour et des sauvegardes est dans
 [docs/INSTALL.md](docs/INSTALL.md).
 
-## Comprendre le modèle en 30 secondes
+### Comprendre le modèle en 30 secondes
 
 ```text
  Dépôt Git ──► Prochain deploy ──[ Deployer + récap ]──► Déployé ──► Dossier persistant
@@ -63,11 +111,11 @@ Le détail de l'installation, des mises à jour et des sauvegardes est dans
                 que tu modifies)      avant confirmation)     commit en ligne)    aux deploys)
 ```
 
-Quand « Prochain deploy » diffère de « Déployé », NoDock affiche des **modifications en
-attente**. `Redémarrer` relance la version déployée telle quelle ; seul `Deployer` applique
-les changements. Tout est expliqué dans [docs/CONCEPTS.md](docs/CONCEPTS.md).
+Quand « Prochain deploy » diffère de « Déployé », NoDock affiche une **mise à jour
+disponible**. `Redémarrer` relance la version déployée telle quelle ; seul `Deployer`
+applique les changements. Tout est expliqué dans [docs/CONCEPTS.md](docs/CONCEPTS.md).
 
-## Exemple de `nodock.yml`
+### Exemple de `nodock.yml`
 
 Facultatif : NoDock détecte la plupart des projets. Un fichier dans le dépôt sert de modèle
 importable.
@@ -99,7 +147,7 @@ start:
 
 Toutes les clés sont décrites dans la [référence nodock.yml](docs/nodock-yml.md).
 
-## Documentation
+### Documentation
 
 | Document | Contenu |
 | --- | --- |
@@ -110,16 +158,22 @@ Toutes les clés sont décrites dans la [référence nodock.yml](docs/nodock-yml
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Architecture, environnement de dev, tests, publication |
 | [CHANGELOG.md](CHANGELOG.md) | Historique des versions |
 | [ROADMAP.md](ROADMAP.md) | Prochaines évolutions |
+| [SECURITY.md](SECURITY.md) | Modèle de menace et signalement d'une faille |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Signaler un bug, proposer une évolution, contribuer |
 
-## Limites assumées
+### Limites assumées
 
 - **Un seul serveur**, usage local/LAN : n'expose pas NoDock directement sur Internet.
 - **Code de confiance** : les apps tournent sous l'utilisateur de NoDock, sans isolation forte.
 - **Pas de reverse proxy intégré** : configure Caddy ou Nginx à côté ; NoDock génère les liens.
 - **Pas de sonde HTTP** : « en marche » signifie que le process PM2 est stable.
 
-## Stack
+### Stack
 
 FastAPI · Jinja · JavaScript sans framework · SQLite (Alembic) · PM2 · aqua ·
 Python standalone ([python-build-standalone](https://github.com/astral-sh/python-build-standalone))
 · Node.js officiel. Python 3.12+ pour NoDock lui-même.
+
+### Licence
+
+[MIT](LICENSE).

@@ -6,7 +6,8 @@ NODOCK_USER="${NODOCK_USER:-nodock}"
 NODOCK_HOST="${NODOCK_HOST:-0.0.0.0}"
 NODOCK_PORT="${NODOCK_PORT:-8080}"
 NODOCK_ADMIN_USER="${NODOCK_ADMIN_USER:-admin}"
-NODOCK_ADMIN_PASSWORD="${NODOCK_ADMIN_PASSWORD:-admin}"
+NODOCK_ADMIN_PASSWORD="${NODOCK_ADMIN_PASSWORD:-}"
+GENERATED_PASSWORD=0
 NODOCK_APP_PORT_MIN="${NODOCK_APP_PORT_MIN:-18000}"
 NODOCK_APP_PORT_MAX="${NODOCK_APP_PORT_MAX:-18999}"
 NODOCK_SNAPSHOT_PREDEPLOY_RETENTION="${NODOCK_SNAPSHOT_PREDEPLOY_RETENTION:-5}"
@@ -102,6 +103,11 @@ chown -R "$NODOCK_USER:$NODOCK_GROUP" "$NODOCK_HOME"
 
 install -d -m 0755 "$(dirname "$NODOCK_ENV_FILE")"
 if [[ ! -f "$NODOCK_ENV_FILE" ]]; then
+  # No password given: generate one rather than shipping a guessable admin/admin. Shown once at the end.
+  if [[ -z "$NODOCK_ADMIN_PASSWORD" ]]; then
+    NODOCK_ADMIN_PASSWORD="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-16)"
+    GENERATED_PASSWORD=1
+  fi
   umask 077
   cat >"$NODOCK_ENV_FILE" <<EOF
 NODOCK_HOME=$(quote_env "$NODOCK_HOME")
@@ -217,4 +223,9 @@ echo "  data:     $NODOCK_HOME"
 echo "  url:      http://127.0.0.1:$NODOCK_PORT"
 if [[ "$NODOCK_HOST" == "0.0.0.0" ]]; then
   echo "  lan:      http://<server-ip>:$NODOCK_PORT"
+fi
+if [[ "$GENERATED_PASSWORD" == "1" ]]; then
+  echo
+  echo "  login:    $NODOCK_ADMIN_USER / $NODOCK_ADMIN_PASSWORD"
+  echo "            generated password: note it, then change it in Parametres > Compte administrateur."
 fi

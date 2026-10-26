@@ -16,8 +16,8 @@ L'historique des versions est dans [CHANGELOG.md](CHANGELOG.md).
       (`auto_update` avec horaire cron), toujours via le même plan de deploy et le retour
       arrière automatique en cas d'échec
 - [ ] **Générer une valeur** pour les variables de type `SECRET_KEY` / `JWT_SECRET`
-- [ ] **Sécurité du tableau de bord** : limitation des tentatives de connexion, journal des
-      actions destructives (suppression, effacement des données, restauration)
+- [ ] **Journal des actions sensibles** : suppression, vidage du dossier persistant,
+      restauration, changement de mot de passe
 - [ ] **Avant une restauration** : estimation de la taille, de la durée et de l'interruption
 - [ ] **Logs** : téléchargement et rotation des logs d'apps
 

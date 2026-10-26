@@ -413,7 +413,11 @@ svg { flex-shrink: 0; }
 .app-name { color: var(--text); font-weight: 650; font-size: 14px; }
 .app-cell { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .app-cell > div { min-width: 0; }
-.app-sub { margin-top: 2px; color: var(--text-4); font: 11.5px var(--mono); max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-sub { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 340px; margin-top: 4px; color: var(--text-4); font: 11.5px var(--mono); }
+.app-source { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbl-apps td[data-deployed] { white-space: nowrap; }
+.tbl-apps th,
+.tbl-apps td { padding-left: 12px; padding-right: 12px; }
 
 /* The left edge of each app row carries its status color (data-status is kept current by dashboard.js). */
 .tbl-apps tbody td:first-child { box-shadow: inset 3px 0 0 var(--row-tone, transparent); }

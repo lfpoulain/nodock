@@ -149,7 +149,7 @@ class SidebarAndDashboardTests(ShellTestCase):
         html = self.get("/")
         for expected in (
             "jamais deploye", "a deployer", "0 / 1", "0 deployee - 1 jamais deployee", "/fixture.git @ main",
-            'data-status="draft"', "Jamais deployees", "A verifier", "Rechercher", "Adresse", "Langage",
+            'data-status="draft"', "Jamais deployees", "A verifier", "Rechercher", "Adresse",
         ):
             self.assertIn(expected, html)
         self.assertIn("Node (prevu)", html)

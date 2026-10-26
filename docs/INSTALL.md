@@ -16,13 +16,23 @@ apps déployées sont du code de confiance, exécuté directement sur l'hôte.
 ```bash
 git clone https://github.com/lfpoulain/nodock.git
 cd nodock
-sudo env NODOCK_ADMIN_PASSWORD='change-me' bash scripts/install.sh
+sudo bash scripts/install.sh
 ```
 
-Ouvre `http://<ip-du-serveur>:8080` et connecte-toi avec `admin` / `change-me`.
-Sans `NODOCK_ADMIN_PASSWORD`, le mot de passe initial est `admin` : change-le ensuite dans
-**Paramètres > Compte administrateur**. Les variables `NODOCK_ADMIN_*` ne servent qu'au tout
-premier démarrage.
+À la fin, l'installateur affiche le compte `admin` et le **mot de passe qu'il a généré** :
+note-le, puis change-le si tu veux dans **Paramètres > Compte administrateur**. Pour choisir
+le mot de passe dès l'installation :
+
+```bash
+sudo env NODOCK_ADMIN_PASSWORD='un-mot-de-passe-solide' bash scripts/install.sh
+```
+
+Ouvre ensuite `http://<ip-du-serveur>:8080`. Les variables `NODOCK_ADMIN_*` ne servent qu'au
+tout premier démarrage ; une installation existante garde son fichier `nodock.env` et son
+mot de passe.
+
+Après 5 mots de passe faux en 15 minutes depuis une même adresse, la connexion est bloquée
+pour cette adresse jusqu'à la fin de la fenêtre (voir [SECURITY.md](../SECURITY.md)).
 
 ### Ce que fait l'installateur
 

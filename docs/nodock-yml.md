@@ -109,7 +109,7 @@ Only include fields you can justify. Empty optional sections should be omitted.
 App slug. Use lowercase letters, numbers, and dashes.
 
 ```yaml
-name: py-automix
+name: weather-api
 ```
 
 For a repository model file, this can be omitted unless the app name is known.
@@ -119,7 +119,7 @@ For a repository model file, this can be omitted unless the app name is known.
 Optional UI label. Omit if it is identical to `name`.
 
 ```yaml
-display_name: Py Automix
+display_name: Weather API
 ```
 
 ### `source`

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -23,7 +22,7 @@ from nodock.services.deploy import DeployService
 from nodock.services.deploy_plan import DeployPlan, DeployPlanService
 from nodock.services.deploy_preflight import DeployPreflight, PreflightIssue, run_deploy_preflight, runtime_preflight
 from nodock.services.deployed_state import read_deployed_commit
-from nodock.services.detection import static_start_command
+from nodock.services.detection import with_static_start
 from nodock.services.file_browser import data_usage
 from nodock.services.file_io import run_file_operation
 from nodock.services.git_remote import GitRemoteError, normalize_branch
@@ -195,12 +194,6 @@ class DeployRoutes(WebContext):
             ),
         )
 
-    def _plan_input(self, config: AppConfig) -> AppConfig:
-        """Prepared config as the plan freezes it: a static site without start command gets the default one."""
-        if config.runtime_type == "static" and not (config.start_command or "").strip():
-            return replace(config, start_command=static_start_command())
-        return config
-
     async def _recap_plan(
         self, app_row: App, config: AppConfig, state: dict[str, object], reset_data: bool,
     ) -> dict[str, object]:
@@ -246,7 +239,7 @@ class DeployRoutes(WebContext):
 
         plans: DeployPlanService = self.app.state.deploy_plans
         try:
-            frozen = await plans.build(self._plan_input(config), env, trigger=PLAN_TRIGGER)
+            frozen = await plans.build(with_static_start(config), env, trigger=PLAN_TRIGGER)
         except PLAN_ERRORS as exc:
             plan["error"] = redact_text(str(exc)) or type(exc).__name__
             plan["commands"] = self._command_rows(config, config, root / "current")
@@ -411,7 +404,7 @@ class DeployRoutes(WebContext):
         try:
             values = await run_file_operation(read_local_env_values, root, config)
             frozen = plans.load(
-                self._plan_input(config), values, str(form.get("plan_token") or ""), trigger=PLAN_TRIGGER, reset_data=False,
+                with_static_start(config), values, str(form.get("plan_token") or ""), trigger=PLAN_TRIGGER, reset_data=False,
             )
         except PLAN_ERRORS:
             return redirect(stale_url)

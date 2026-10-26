@@ -13,6 +13,7 @@ from sqlalchemy import select
 
 from nodock.config import get_settings
 from nodock.models import App
+from nodock.security import LoginThrottle
 from nodock.services.app_config import read_app_config
 from nodock.services.app_env import read_local_env_values
 from tests.runtime_fixtures import seed_node_runtime
@@ -173,6 +174,17 @@ class ConfigWebTests(unittest.TestCase):
         self.login("a-better-pass")
         self.assertEqual(self.client.get("/settings").status_code, 200)
 
+    def test_repeated_failed_logins_lock_the_address_for_a_while(self):
+        self.client.cookies.clear()
+        with patch("nodock.web.routes.auth.FAILED_LOGIN_DELAY_SECONDS", 0):
+            for _ in range(5):
+                self.assertEqual(self.client.post("/login", data={"username": "admin", "password": "nope"}).status_code, 401)
+            # Even the right password waits: guessing cannot continue in parallel.
+            locked = self.client.post("/login", data={"username": "admin", "password": "admin"})
+        self.assertEqual(locked.status_code, 429)
+        self.assertIn("Trop de tentatives de connexion. Reessaie dans 15 min.", locked.text)
+        self.assertGreater(int(locked.headers["retry-after"]), 0)
+
     def test_env_editor_keeps_input_on_error_and_round_trips_tricky_values(self):
         root = self.create()
         keys = ["GOOD", "API-KEY"]
@@ -265,3 +277,16 @@ class ConfigWebTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoginThrottleTests(unittest.TestCase):
+    def test_failures_expire_with_the_window_and_a_success_clears_them(self):
+        throttle = LoginThrottle(max_failures=3, window=100)
+        for moment in (0, 10, 20):
+            throttle.failed("a", now=moment)
+        self.assertEqual(throttle.retry_after("a", now=30), 70)
+        self.assertEqual(throttle.retry_after("b", now=30), 0)
+        self.assertEqual(throttle.retry_after("a", now=101), 0)  # the failure at 0 left the window
+        throttle.failed("a", now=102)
+        throttle.succeeded("a")
+        self.assertEqual(throttle.retry_after("a", now=103), 0)

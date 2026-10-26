@@ -2,6 +2,23 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
+## [1.4.0] — 2026-10-26
+
+Prêt pour un dépôt public.
+
+- **Licence MIT**, `SECURITY.md` (modèle de menace et signalement privé d'une faille) et
+  `CONTRIBUTING.md`.
+- **Mot de passe initial généré** : sans `NODOCK_ADMIN_PASSWORD`, l'installateur crée un mot
+  de passe aléatoire et l'affiche à la fin, au lieu de `admin` / `admin`.
+- **Connexions limitées** : après 5 échecs en 15 minutes, une adresse doit attendre, même
+  avec le bon mot de passe.
+- README avec captures d'écran et présentation en anglais.
+- Tableau de bord : le langage et sa version passent sous le nom de l'app (une colonne de
+  moins), la date du deploy tient sur une ligne.
+- Le badge du bouton Deployer compte aussi un nouveau commit déjà vu, sur tous les onglets.
+- Correction : un site statique sans commande de démarrage n'apparaît plus « modifié » juste
+  après son deploy.
+
 ## [1.3.0] — 2026-10-26
 
 - **Carte Version** dans l'aperçu, à la place des panneaux « Déployé » et « Prochain deploy » :

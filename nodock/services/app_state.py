@@ -21,7 +21,7 @@ from pathlib import Path
 
 from nodock.services.app_config import AppConfig
 from nodock.services.deployed_state import COMMIT_DETAIL_KEYS, deployed_state_path, load_deployed_state
-from nodock.services.detection import python_command_with_port
+from nodock.services.detection import python_command_with_port, with_static_start
 from nodock.services.env_vars import is_reserved_env_key, read_env_example
 from nodock.services.file_io import run_file_operation
 from nodock.services.git_remote import git_env, normalize_branch
@@ -229,7 +229,8 @@ def _pending_key(
 
 def _config_changes(root: Path, info: DeployedInfo, prepared: AppConfig) -> list[tuple[str, str, str, str]]:
     # Compare with the configuration approved at deploy time when known, so "auto" stays "auto".
-    baseline = info.source_config or info.config
+    baseline = with_static_start(info.source_config or info.config)
+    prepared = with_static_start(prepared)
     exact = info.source_config is not None
     changes: list[tuple[str, str, str, str]] = []
     for key, label in CONFIG_FIELDS:

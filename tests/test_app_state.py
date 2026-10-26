@@ -18,6 +18,7 @@ from nodock.services.app_state import (
     read_deployed_info,
     read_pending_changes,
 )
+from nodock.services.detection import static_start_command
 from nodock.services.deployed_state import load_deployed_state, read_deployed_state, record_deployed_state
 from nodock.services.start_processes import StartProcess
 
@@ -81,6 +82,13 @@ class AppStateTests(unittest.TestCase):
         changes = pending_changes(self.root, self.prepared, {"MODE": "live", "TOKEN": "a"})
         self.assertFalse(changes.first_deploy)
         self.assertFalse(changes.has_changes)
+
+    def test_a_static_site_without_start_command_is_not_modified_after_its_deploy(self):
+        # The plan freezes a static site with the built-in server command; the saved config stays empty.
+        static = replace(self.prepared, runtime_type="static", start_command=None)
+        approved = replace(static, start_command=static_start_command())
+        record_deployed_state(self.root, replace(approved, port=18001), {}, commit_hash="c" * 40, source_config=approved)
+        self.assertFalse(pending_changes(self.root, static, {}).has_changes)
 
     def test_config_and_env_changes_list_keys_never_values(self):
         self.record()
