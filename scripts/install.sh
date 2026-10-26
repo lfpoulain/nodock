@@ -97,6 +97,8 @@ if [[ ! -x "$VENV_DIR/bin/python" ]]; then
 fi
 
 "$VENV_DIR/bin/python" -m pip install --upgrade pip wheel
+# setuptools reuses build/ and would ship files that were removed from the repository.
+rm -rf "$ROOT/build"
 "$VENV_DIR/bin/python" -m pip install -c "$ROOT/requirements.lock" "$ROOT"
 
 chown -R "$NODOCK_USER:$NODOCK_GROUP" "$NODOCK_HOME"
