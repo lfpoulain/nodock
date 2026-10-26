@@ -2,6 +2,16 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
+## [1.5.0] — 2026-10-26
+
+- **nodock.yml du dépôt modifié** : quand les nouveaux commits changent le `nodock.yml` du
+  dépôt, la carte Version de l'aperçu l'indique (« à vérifier »), et le récap liste les
+  réglages concernés (commande de démarrage, fichiers conservés, port…) avec **Comparer et
+  importer**. Un deploy garde toujours ta configuration ; pas d'alerte quand le fichier n'a
+  pas changé depuis le commit déployé.
+- L'installateur repart d'un dossier `build/` vide : un fichier supprimé du dépôt ne reste
+  plus dans le paquet installé.
+
 ## [1.4.0] — 2026-10-26
 
 Prêt pour un dépôt public.

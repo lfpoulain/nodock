@@ -392,6 +392,11 @@ class CreationFlowTests(unittest.TestCase):
             self.assertEqual(updates["commits"][0]["subject"], "Fix the app")
             self.assertTrue(updates["commits"][0]["author"] and updates["commits"][0]["date_label"])
             self.assertTrue(updates["checked_at_label"])
+            self.assertFalse(updates["config_changed"])
+            # A commit that touches the repository nodock.yml is flagged: the deploy keeps the local one.
+            (source / "nodock.yml").write_text("start:\n  command: node server.js\n")
+            self.git_commit(source, "Add a nodock.yml")
+            self.assertTrue(self.client.get("/api/v1/apps/sample/updates?refresh=1").json()["config_changed"])
             build.assert_not_awaited()
             enqueue.assert_not_awaited()
         self.assertEqual(self.app.state.routes.cached_git_status("sample")["state"], "new_commit")

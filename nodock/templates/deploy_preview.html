@@ -107,6 +107,12 @@
     <div class="card">
       <div class="card-h"><span class="card-icon">{{ icon('config', 15) }}</span><h3>Configuration</h3><a class="btn btn-sm btn-ghost" href="/apps/{{ app.name }}?tab=config&next=deploy{{ rq }}">Modifier</a></div>
       <div class="card-b">
+        {% if plan.repo_config_changes %}
+          <div class="form-warn recap-issue" style="margin-bottom:12px" id="repo-config-warning">
+            <span>Le nodock.yml du depot a change dans ces commits. Il propose d'autres reglages : {{ plan.repo_config_changes | join(', ') }}. Ce deploy garde tes reglages actuels.</span>
+            <a class="btn btn-sm" href="/apps/{{ app.name }}/config/edit?load=repo&next=deploy{{ rq }}">Comparer et importer</a>
+          </div>
+        {% endif %}
         {% if first %}
           <div class="kv">
             {% for row in plan.first_config %}<div class="k">{{ row.label }}</div><div class="v mono">{{ row.value }}</div>{% endfor %}

@@ -97,6 +97,12 @@ de gauche suit les mêmes groupes) :
 **Modifier en YAML** ouvre l'éditeur `nodock.yml`. Il vérifie la syntaxe en direct, signale
 les clés ignorées et montre l'écart avec la version déployée.
 
+Un deploy utilise toujours **ta** configuration, jamais le `nodock.yml` du dépôt tel quel :
+un push ne change pas en douce le port, la commande ou les fichiers conservés. Quand de
+nouveaux commits modifient le `nodock.yml` du dépôt, la carte Version de l'aperçu l'indique,
+et le récap liste les réglages concernés avec **Comparer et importer**, pour reprendre ce qui
+t'intéresse avant de déployer.
+
 ### Plusieurs processus (front + API, worker)
 
 Le process public écoute sur `$PORT`. Les autres sont déclarés explicitement :

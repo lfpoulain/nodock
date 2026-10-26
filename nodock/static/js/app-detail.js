@@ -91,6 +91,16 @@
     return nodes;
   }
 
+  // The deploy keeps the local nodock.yml: a change of the repository one is shown, with the way to import it.
+  function repoConfigNode() {
+    const item = node('Le nodock.yml du depot change dans ces commits', [['le deploy garde tes reglages']], 'a verifier');
+    item.classList.add('is-repo-config');
+    const link = el('a', 'node-link', 'Comparer et importer');
+    link.href = `/apps/${encodeURIComponent(appName)}/config/edit?load=repo`;
+    item.querySelector('.node-title').append(link);
+    return item;
+  }
+
   function newCommitsText(result) {
     const count = result.count;
     if (typeof count !== 'number') return 'Nouveaux commits';
@@ -102,7 +112,11 @@
     const settings = versionCard.dataset.settings === '1';
     const branch = result.branch || versionCard.dataset.branch || '';
     timeline.querySelectorAll('.is-commit').forEach((item) => item.remove());
-    if (newCommit) timeline.prepend(...commitNodes(result));
+    if (newCommit) {
+      const nodes = commitNodes(result);
+      if (result.config_changed) nodes.push(repoConfigNode());
+      timeline.prepend(...nodes);
+    }
     const update = newCommit || settings;
     versionCard.classList.toggle('is-update', update);
     if (versionCta) versionCta.hidden = !update;

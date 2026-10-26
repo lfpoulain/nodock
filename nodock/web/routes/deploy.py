@@ -16,7 +16,7 @@ from nodock.models import App
 from nodock.security import redirect, require_csrf, require_login
 from nodock.services.app_config import AppConfig
 from nodock.services.app_env import local_env_path, read_local_env_values
-from nodock.services.app_state import env_example_suggestions
+from nodock.services.app_state import env_example_suggestions, repo_config_changes
 from nodock.services.aqua_registry import cached_registry_names
 from nodock.services.deploy import DeployService
 from nodock.services.deploy_plan import DeployPlan, DeployPlanService
@@ -164,9 +164,10 @@ class DeployRoutes(WebContext):
         try:
             history = await remote_updates(config.source_url, head.branch, deployed)
         except (GitRemoteError, ValueError, OSError):
-            return {"count": None, "commits": [], "more": 0, "rewritten": False}
+            return {"count": None, "commits": [], "more": 0, "rewritten": False, "config_changed": False}
         result = {
             "count": history["count"], "more": history["more"], "rewritten": history["rewritten"],
+            "config_changed": history.get("config_changed", False),
             "commits": [{**item, "date_label": localtime(item.get("date"))} for item in history["commits"]],
         }
         cache[name] = (key, result)
@@ -208,7 +209,7 @@ class DeployRoutes(WebContext):
             "preflight": {"errors": [], "warnings": [], "infos": [], "blocking": True},
             "missing_suggested": [], "empty_keys": [], "config_rows": [], "first_config": [], "tool_changes": [],
             "env_rows": [], "env_unchanged": [], "env_keys": [], "kept": [], "data_bytes": 0, "data_files": 0,
-            "verdict": "",
+            "verdict": "", "repo_config_changes": [],
         }
         plan["prepared_hash"] = await run_file_operation(prepared_hash, config, root)
         usage = await run_file_operation(data_usage, root / "data") if (root / "data").is_dir() else {"bytes": 0, "files": 0}
@@ -261,6 +262,11 @@ class DeployRoutes(WebContext):
             plan.update(
                 commits=history["commits"], commits_count=history["count"], commits_more=history["more"],
                 shallow=history["shallow"], history_rewritten=history["rewritten"],
+            )
+        if not first_deploy:
+            # The local nodock.yml is what gets deployed; a repository nodock.yml changed since is only signalled.
+            plan["repo_config_changes"] = await run_file_operation(
+                repo_config_changes, config, frozen.checkout, root / "current",
             )
         plan["commands"] = self._command_rows(config, frozen.config, frozen.checkout)
         plan["missing_suggested"] = sorted(env_example_suggestions(frozen.checkout, env))

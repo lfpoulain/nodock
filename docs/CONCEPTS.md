@@ -30,7 +30,8 @@ Quand « Prochain deploy » diffère de « Déployé », l'app affiche des
   premier deploy installe la version recommandée.
 - **Mettre à jour** : pousse sur Git, puis clique sur `Deployer`. Le récap montre le commit
   déployé et le commit cible, les réglages modifiés et les clés de variables modifiées.
-  Les valeurs ne sont jamais affichées.
+  Les valeurs ne sont jamais affichées. Si ces commits modifient le `nodock.yml` du dépôt, le
+  récap le signale : ta configuration reste celle qui est déployée, sauf si tu importes.
 - **Changer une variable ou une commande** : enregistre (rien ne change en ligne),
   puis `Deployer`, ou directement `Enregistrer et deployer`.
 - **Lancer un script sans serveur** (rapport, sauvegarde, import) : dans *Type d'execution*,

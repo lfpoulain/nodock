@@ -17,6 +17,7 @@ from nodock.services.app_state import (
     pending_changes,
     read_deployed_info,
     read_pending_changes,
+    repo_config_changes,
 )
 from nodock.services.detection import static_start_command
 from nodock.services.deployed_state import load_deployed_state, read_deployed_state, record_deployed_state
@@ -89,6 +90,20 @@ class AppStateTests(unittest.TestCase):
         approved = replace(static, start_command=static_start_command())
         record_deployed_state(self.root, replace(approved, port=18001), {}, commit_hash="c" * 40, source_config=approved)
         self.assertFalse(pending_changes(self.root, static, {}).has_changes)
+
+    def test_repository_nodock_yml_changes_are_listed_only_when_the_file_changed(self):
+        target = Path(self.tmp.name) / "target"
+        target.mkdir()
+        deployed = self.root / "current"
+        prepared = replace(self.prepared, runtime_type="node", port=18001)
+        self.assertEqual(repo_config_changes(prepared, target, deployed), [])  # no nodock.yml in the repository
+        (target / "nodock.yml").write_text("start:\n  command: node server.js\nnetwork:\n  port: 18002\n")
+        self.assertEqual(repo_config_changes(prepared, target, deployed), ["Commande de demarrage", "Port"])
+        # Same file as in the deployed commit: what to keep from it was already decided.
+        (deployed / "nodock.yml").write_text((target / "nodock.yml").read_text())
+        self.assertEqual(repo_config_changes(prepared, target, deployed), [])
+        (target / "nodock.yml").write_text("start: [broken")
+        self.assertEqual(repo_config_changes(prepared, target, deployed), ["nodock.yml illisible"])
 
     def test_config_and_env_changes_list_keys_never_values(self):
         self.record()

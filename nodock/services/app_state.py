@@ -19,11 +19,12 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
-from nodock.services.app_config import AppConfig
+from nodock.services.app_config import AppConfig, import_repo_model
 from nodock.services.deployed_state import COMMIT_DETAIL_KEYS, deployed_state_path, load_deployed_state
 from nodock.services.detection import python_command_with_port, with_static_start
 from nodock.services.env_vars import is_reserved_env_key, read_env_example
 from nodock.services.file_io import run_file_operation
+from nodock.services.nodock_config import find_nodock_config, parse_nodock_config_text
 from nodock.services.git_remote import git_env, normalize_branch
 from nodock.services.run_mode import RUN_MODE_LABELS
 
@@ -251,6 +252,27 @@ def _config_changes(root: Path, info: DeployedInfo, prepared: AppConfig) -> list
         shown = f"{before} ({resolved})" if before == AUTO and resolved != AUTO else before
         changes.append((key, label, shown, after))
     return changes
+
+
+def repo_config_changes(prepared: AppConfig, checkout: Path, deployed_checkout: Path | None = None) -> list[str]:
+    """Labels of the settings that the repository nodock.yml of `checkout` would change in `prepared`.
+
+    The local nodock.yml stays the one deployed; this only warns. Empty when the repository has no nodock.yml,
+    when it says the same as `prepared`, or when it is the same file as in `deployed_checkout`: what to keep
+    from it was already decided. A file that cannot be read is reported as such.
+    """
+    path = find_nodock_config(checkout)
+    if path is None:
+        return []
+    try:
+        text = path.read_text(encoding="utf-8")
+        previous = find_nodock_config(deployed_checkout) if deployed_checkout is not None else None
+        if previous is not None and previous.name == path.name and previous.read_text(encoding="utf-8") == text:
+            return []
+        merged = import_repo_model(prepared, parse_nodock_config_text(path, text))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return [f"{path.name} illisible"]
+    return [label for key, label in CONFIG_FIELDS if _field_value(merged, key) != _field_value(prepared, key)]
 
 
 def _field_value(config: AppConfig, key: str) -> str:

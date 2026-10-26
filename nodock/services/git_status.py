@@ -18,6 +18,7 @@ from pathlib import Path
 from nodock.services.deployed_state import valid_commit
 from nodock.services.git_remote import GitRemoteError, _run_git, normalize_branch, validate_branch, validate_git_url
 from nodock.services.jobs import redact_text
+from nodock.services.nodock_config import CONFIG_FILENAMES
 
 LS_REMOTE_TIMEOUT = 10.0
 CACHE_SECONDS = 60.0
@@ -189,7 +190,8 @@ async def commits_between(
 async def remote_updates(source_url: str | None, branch: str | None, deployed: str) -> dict[str, object]:
     """What the remote branch adds on top of the deployed commit, read from a throwaway bare clone.
 
-    Same answer as `commits_between`. Nothing of the app is touched: the clone lives in a temporary directory.
+    Same answer as `commits_between`, plus `config_changed` when those commits touch the repository nodock.yml.
+    Nothing of the app is touched: the clone lives in a temporary directory.
     """
     url = validate_git_url(source_url or "")
     clean = await validate_branch(branch)
@@ -211,4 +213,10 @@ async def remote_updates(source_url: str | None, branch: str | None, deployed: s
         target = valid_commit(head.strip())
         if not target:
             raise GitRemoteError("Commit Git distant invalide.")
-        return await commits_between(repo, deployed, target, branch=clean)
+        history = await commits_between(repo, deployed, target, branch=clean)
+        # Whether these commits touch the repository nodock.yml (the deploy keeps the local one: worth a look).
+        history["config_changed"] = False
+        if history["count"] and not history["rewritten"]:
+            code, _ = await _git(repo, "diff", "--quiet", deployed, target, "--", *CONFIG_FILENAMES)
+            history["config_changed"] = code == 1
+        return history

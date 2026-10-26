@@ -1354,6 +1354,7 @@ select.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 .version-node { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 9px 0; }
 .node-dot { position: relative; z-index: 1; justify-self: center; width: 12px; height: 12px; margin-top: 4px; border: 2px solid var(--st); border-radius: 50%; background: var(--surface); }
 .version-node.is-commit { --st: var(--accent); }
+.version-node.is-repo-config { --st: var(--amber); }
 .version-node.is-settings { --st: var(--amber); }
 .version-node.is-live { --st: var(--green); }
 .version-node.is-live.is-alert { --st: var(--red); }

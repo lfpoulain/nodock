@@ -244,6 +244,7 @@ class DeployRecapPageTests(unittest.TestCase):
         self.assertIn("2 nouveaux commits</span>", page)
         self.assertIn("Fix the app", page)
         self.assertIn("Aucune modification de configuration.", page)
+        self.assertNotIn('id="repo-config-warning"', page)
         self.assertIn("Variables suggerees par .env.example absentes : API_KEY", page)
         self.assertIn("/apps/sample/env/edit?add=API_KEY&next=deploy", page)
         token = re.search(r'name="plan_token" value="([^"]+)"', page).group(1)
@@ -257,6 +258,17 @@ class DeployRecapPageTests(unittest.TestCase):
             )
         self.assertEqual(response.headers["location"], "/jobs/7")
         self.assertEqual(enqueue.await_args.kwargs["title"], "Deploy de sample (donnees effacees)")
+
+    def test_a_changed_repository_nodock_yml_is_signalled_not_applied(self):
+        self.make_app()
+        self.deploy_current()
+        (self.source / "nodock.yml").write_text("start:\n  command: node worker.js\n")
+        self.commit("Switch to the worker")
+        page = self.recap()
+        self.assertIn('id="repo-config-warning"', page)
+        self.assertIn("Il propose d'autres reglages : Commande de demarrage.", page)
+        self.assertIn("/apps/sample/config/edit?load=repo&next=deploy", page)
+        self.assertEqual(read_app_config(self.root).start_command, "node server.js")
 
     def test_nothing_changed(self):
         self.make_app()
