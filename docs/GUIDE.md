@@ -39,8 +39,8 @@ Ce que la détection propose :
 Un seul bouton : **Deployer**. Son badge compte les nouveaux commits et les modifications
 en attente. Il ouvre le **récap**, qui montre :
 
-- le **code** : commit déployé → commit cible, avec la liste des nouveaux commits ;
-- la **configuration** : chaque réglage modifié, déployé → prochain ;
+- le **code** : la même frise que l'aperçu, les nouveaux commits au-dessus de la version en ligne ;
+- la **configuration** : chaque réglage modifié, actuellement → après ce deploy ;
 - les **variables** : clés nouvelles, modifiées ou supprimées, **jamais les valeurs** ;
 - les **outils** aqua ajoutés, retirés ou changés de version ;
 - le **dossier persistant**, avec l'option « Vider le dossier persistant avant le

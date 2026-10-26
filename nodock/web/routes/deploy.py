@@ -27,13 +27,14 @@ from nodock.services.detection import static_start_command
 from nodock.services.file_browser import data_usage
 from nodock.services.file_io import run_file_operation
 from nodock.services.git_remote import GitRemoteError, normalize_branch
-from nodock.services.git_status import GitStatusCache, RemoteHead, commits_between, git_status_payload
+from nodock.services.git_status import GitStatusCache, RemoteHead, commits_between, git_status_payload, remote_updates
 from nodock.services.git_updates import commit_details
 from nodock.services.jobs import JobRunner, redact_text
 from nodock.services.lifecycle import default_install_command
 from nodock.services.paths import app_root
 from nodock.services.tool_view import tool_changes_view, unknown_package_messages
 from nodock.web.context import WebContext, get_db
+from nodock.web.labels import localtime
 
 PLAN_ERRORS = (RuntimeError, OSError, ValueError, GitRemoteError)
 # The plan is always built and checked with these: the reset choice is a checkbox of the confirm form.
@@ -126,17 +127,51 @@ class DeployRoutes(WebContext):
         _, deployed = read_deployed_commit(app_root(self.settings, app_name))
         return git_status_payload(head, deployed)
 
-    async def api_git_status(
-        self, request: Request, name: str, refresh: str = "", _: object = Depends(require_login),
-        db: AsyncSession = Depends(get_db),
-    ) -> dict[str, object]:
+    async def _branch_head(
+        self, name: str, refresh: str, db: AsyncSession,
+    ) -> tuple[AppConfig, RemoteHead, dict[str, object]]:
+        """(displayed config, remote head, git-status answer) of an app; 404 for an unknown app."""
         app_row = (await db.execute(select(App).where(App.name == name))).scalar_one_or_none()
         if app_row is None:
             raise HTTPException(status_code=404)
         config = self._display_app_config(self.settings, app_row)
         head = await self._git_status_cache().check(name, config.source_url, config.source_branch, refresh=_flag(refresh))
         _, deployed = await run_file_operation(read_deployed_commit, app_root(self.settings, name))
-        return git_status_payload(head, deployed) or {}
+        return config, head, git_status_payload(head, deployed) or {}
+
+    async def api_git_status(
+        self, request: Request, name: str, refresh: str = "", _: object = Depends(require_login),
+        db: AsyncSession = Depends(get_db),
+    ) -> dict[str, object]:
+        return (await self._branch_head(name, refresh, db))[2]
+
+    async def api_updates(
+        self, request: Request, name: str, refresh: str = "", _: object = Depends(require_login),
+        db: AsyncSession = Depends(get_db),
+    ) -> dict[str, object]:
+        """The git-status answer plus, when the branch moved, the new commits (subject, author, date) for the Apercu."""
+        config, head, payload = await self._branch_head(name, refresh, db)
+        payload["checked_at_label"] = localtime(head.checked_at, "time")
+        if payload.get("state") == "new_commit":
+            payload.update(await self._new_commits(name, config, head, str(payload["deployed_commit"])))
+        return payload
+
+    async def _new_commits(self, name: str, config: AppConfig, head: RemoteHead, deployed: str) -> dict[str, object]:
+        # One throwaway clone per (deployed, remote head): the answer only changes when one of them does.
+        cache = self.__dict__.setdefault("_new_commits_cache", {})
+        key = (deployed, head.commit)
+        if name in cache and cache[name][0] == key:
+            return cache[name][1]
+        try:
+            history = await remote_updates(config.source_url, head.branch, deployed)
+        except (GitRemoteError, ValueError, OSError):
+            return {"count": None, "commits": [], "more": 0, "rewritten": False}
+        result = {
+            "count": history["count"], "more": history["more"], "rewritten": history["rewritten"],
+            "commits": [{**item, "date_label": localtime(item.get("date"))} for item in history["commits"]],
+        }
+        cache[name] = (key, result)
+        return result
 
     # ---- Recap -------------------------------------------------------------------------------
 
@@ -425,6 +460,7 @@ class DeployRoutes(WebContext):
 
 ROUTES = (
     ('/api/v1/apps/{name}/git-status', 'api_git_status', {'methods': ['GET']}),
+    ('/api/v1/apps/{name}/updates', 'api_updates', {'methods': ['GET']}),
     ('/apps/{name}/deploy', 'deploy_recap_page', {'methods': ['GET'], 'response_class': HTMLResponse}),
     ('/apps/{name}/deploy', 'deploy_submit', {'methods': ['POST']}),
     ('/apps/{name}/deploy/preview', 'old_deploy_preview', {'methods': ['GET']}),

@@ -58,46 +58,48 @@
       </div>
     {% endif %}
 
+    {#- Same timeline as the Apercu version card: what this deploy installs on top, the version online at the bottom. -#}
+    {% set same_commit = plan.target and state.deployed and state.deployed.commit_hash == plan.target.hash %}
     <div class="card">
-      <div class="card-h tone-git"><span class="card-icon">{{ icon('git', 15) }}</span><h3>Code</h3>{% if plan.branch %}<span class="sub">branche {{ plan.branch }}</span>{% endif %}</div>
+      <div class="card-h tone-git"><span class="card-icon">{{ icon('git', 15) }}</span><h3>Code</h3>{% if plan.branch %}<span class="sub">branche {{ plan.branch }}</span>{% endif %}
+        {% if plan.commits_count and not same_commit %}{{ chip('new', (plan.commits_count ~ ' nouveau commit') if plan.commits_count == 1 else (plan.commits_count ~ ' nouveaux commits')) }}{% endif %}
+      </div>
       <div class="card-b">
-        <div class="recap-sides">
-          <div class="recap-side tone-deployed">
-            <h4>Deploye</h4>
-            {% if state.deployed %}
-              <div>{{ commit(state.deployed.commit_hash, state.deployed.commit_subject) }}</div>
-              <div class="muted">{{ state.deployed.commit_author or '' }} {{ when(state.deployed.commit_date or state.deployed.deployed_at) }}</div>
+        <ol class="version-timeline">
+          {% if plan.target and not same_commit %}
+            {% if plan.history_rewritten %}
+            <li class="version-node is-commit"><span class="node-dot"></span>
+              <div class="node-main"><div class="node-title">{{ plan.target.subject or plan.target.short }}</div>
+                <div class="node-meta"><span>Le commit deploye n'est pas dans l'historique de {{ plan.branch }} : le code sera remplace par {{ plan.target.short }}.</span></div></div>
+              <span class="node-tag">nouveau</span></li>
+            {% elif plan.commits %}
+              {% for item in plan.commits %}
+              <li class="version-node is-commit"><span class="node-dot"></span>
+                <div class="node-main"><div class="node-title">{{ item.subject or item.short }}</div>
+                  <div class="node-meta"><code class="mono">{{ item.short }}</code>{% if item.author %}<span>{{ item.author }}</span>{% endif %}{% if item.date %}<span>{{ item.date | localtime }}</span>{% endif %}</div></div>
+                <span class="node-tag">nouveau</span></li>
+              {% endfor %}
+              {% if plan.commits_more %}
+              <li class="version-node is-commit"><span class="node-dot"></span><div class="node-main"><div class="node-title">+{{ plan.commits_more }} autres commits</div></div></li>
+              {% endif %}
             {% else %}
-              <p class="muted">Rien n'est deploye.</p>
+            <li class="version-node is-commit"><span class="node-dot"></span>
+              <div class="node-main"><div class="node-title">{{ plan.target.subject or plan.target.short }}</div>
+                <div class="node-meta"><code class="mono" title="{{ plan.target.hash }}">{{ plan.target.short }}</code>{% if plan.target.author %}<span>{{ plan.target.author }}</span>{% endif %}<span>{{ when(plan.target.date) }}</span></div></div>
+              <span class="node-tag">{{ 'sera installe' if first else 'nouveau' }}</span></li>
             {% endif %}
-          </div>
-          <div class="recap-arrow" aria-hidden="true">{{ icon('chevron', 14) }}</div>
-          <div class="recap-side tone-next">
-            <h4>Prochain deploy</h4>
-            {% if plan.target %}
-              <div>{{ commit(plan.target.hash, plan.target.subject) }}</div>
-              <div class="muted">{{ plan.target.author }} {{ when(plan.target.date) }} - branche {{ plan.branch }}</div>
-            {% else %}
-              <p class="muted">-</p>
-            {% endif %}
-          </div>
-        </div>
-        {% if plan.target and state.deployed and state.deployed.commit_hash %}
-          <div style="margin-top:12px">
-            {% if state.deployed.commit_hash == plan.target.hash %}
-              {{ chip('muted', 'Meme commit') }}
-            {% elif plan.history_rewritten %}
-              <div class="form-warn">Le commit deploye n'est pas dans l'historique de {{ plan.branch }} : le code sera remplace par {{ plan.target.short }}.</div>
-            {% elif plan.commits_count %}
-              {{ chip('new', (plan.commits_count ~ ' nouveau commit') if plan.commits_count == 1 else (plan.commits_count ~ ' nouveaux commits')) }}
-              <ul class="recap-list" style="margin-top:8px">
-                {% for item in plan.commits %}<li><code class="mono">{{ item.short }}</code> <span>{{ item.subject }}</span></li>{% endfor %}
-              </ul>
-              {% if plan.commits_more %}<p class="muted" style="margin-top:6px">+{{ plan.commits_more }} autres</p>{% endif %}
-            {% else %}
-              {{ chip('new', 'nouveau') }}
-            {% endif %}
-          </div>
+          {% endif %}
+          {% if state.deployed %}
+          <li class="version-node is-live"><span class="node-dot"></span>
+            <div class="node-main"><div class="node-title">{{ state.deployed.commit_subject or 'Version deployee' }}</div>
+              <div class="node-meta">{% if state.deployed.commit_hash %}<code class="mono" title="{{ state.deployed.commit_hash }}">{{ state.deployed.commit_hash[:7] }}</code>{% endif %}<span>deploye le {{ when(state.deployed.deployed_at) }}</span></div></div>
+            <span class="node-tag">en ligne</span></li>
+          {% endif %}
+        </ol>
+        {% if same_commit %}
+          <p class="muted" style="margin-top:8px">{{ chip('muted', 'Meme commit') }} Le code ne change pas.</p>
+        {% elif not state.deployed %}
+          <p class="muted" style="margin-top:8px">Rien n'est deploye. Ce commit sera le premier en ligne.</p>
         {% endif %}
       </div>
     </div>
@@ -111,10 +113,10 @@
           </div>
         {% elif plan.config_rows %}
           <table class="diff-table">
-            <thead><tr><th>Reglage</th><th>Deploye</th><th>Prochain deploy</th></tr></thead>
+            <thead><tr><th>Reglage</th><th>Actuellement</th><th>Apres ce deploy</th></tr></thead>
             <tbody>
               {% for row in plan.config_rows %}
-                <tr><td data-label="">{{ row.label }}</td><td class="mono diff-old" data-label="Deploye : ">{{ row.deployed }}</td><td class="mono diff-new" data-label="Prochain deploy : ">{{ row.next }}</td></tr>
+                <tr><td data-label="">{{ row.label }}</td><td class="mono diff-old" data-label="Actuellement : ">{{ row.deployed }}</td><td class="mono diff-new" data-label="Apres ce deploy : ">{{ row.next }}</td></tr>
               {% endfor %}
             </tbody>
           </table>

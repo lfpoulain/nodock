@@ -386,6 +386,12 @@ class CreationFlowTests(unittest.TestCase):
             self.assertEqual(info["state"], "new_commit")
             self.assertEqual(info["deployed_commit"], sha)
             self.assertEqual(info["branch"], "main")
+            # The Apercu asks for the new commits themselves: read from a throwaway clone, nothing deployed.
+            updates = self.client.get("/api/v1/apps/sample/updates").json()
+            self.assertEqual((updates["state"], updates["count"], updates["more"]), ("new_commit", 1, 0))
+            self.assertEqual(updates["commits"][0]["subject"], "Fix the app")
+            self.assertTrue(updates["commits"][0]["author"] and updates["commits"][0]["date_label"])
+            self.assertTrue(updates["checked_at_label"])
             build.assert_not_awaited()
             enqueue.assert_not_awaited()
         self.assertEqual(self.app.state.routes.cached_git_status("sample")["state"], "new_commit")

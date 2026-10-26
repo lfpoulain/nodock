@@ -3,11 +3,13 @@
 `check_remote_head` only runs `git ls-remote` (no clone, no fetch). `GitStatusCache` keeps the last answer
 per app for 60 s so pages can show it without touching the network. `commits_between` works on a deploy
 plan checkout, which is a shallow clone: it deepens it a little and says when the history is too short.
+`remote_updates` gives the same answer from a throwaway bare clone, for the Apercu.
 """
 
 from __future__ import annotations
 
 import asyncio
+import tempfile
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -139,7 +141,7 @@ async def commits_between(
 ) -> dict[str, object]:
     """Commits that `target` adds on top of `deployed` in a plan checkout.
 
-    Returns {count, commits:[{short, subject}], more, shallow, rewritten}. `count` is None when the
+    Returns {count, commits:[{short, subject, author, date}], more, shallow, rewritten}. `count` is None when the
     shallow history does not reach the deployed commit (the UI then only says "nouveau"). `rewritten`
     is True when the deployed commit is not in the branch history (force push, other branch).
     """
@@ -165,18 +167,48 @@ async def commits_between(
             return result
         code, output = await _git(checkout, "rev-list", "--count", f"{deployed}..{target}")
         count = int(output.strip()) if code == 0 and output.strip().isdigit() else None
-        code, output = await _git(checkout, "log", f"-n{limit}", "--format=%h%x00%s", f"{deployed}..{target}", "--")
+        code, output = await _git(
+            checkout, "log", f"-n{limit}", "--format=%h%x00%s%x00%an%x00%cI", f"{deployed}..{target}", "--",
+        )
     except GitRemoteError:
         result.update(count=None, shallow=True)
         return result
     commits = []
     if code == 0:
         for line in output.splitlines():
-            short, _, subject = line.partition("\0")
+            short, subject, author, date = (line.split("\0") + ["", "", ""])[:4]
             if short:
-                commits.append({"short": short[:7], "subject": subject})
+                commits.append({"short": short[:7], "subject": subject, "author": author, "date": date})
     if count is None:
         result.update(count=None, shallow=True)
         return result
     result.update(count=count, commits=commits, more=max(count - len(commits), 0))
     return result
+
+
+async def remote_updates(source_url: str | None, branch: str | None, deployed: str) -> dict[str, object]:
+    """What the remote branch adds on top of the deployed commit, read from a throwaway bare clone.
+
+    Same answer as `commits_between`. Nothing of the app is touched: the clone lives in a temporary directory.
+    """
+    url = validate_git_url(source_url or "")
+    clean = await validate_branch(branch)
+    if not clean:
+        clean, _ = await check_remote_head(url, branch)
+    with tempfile.TemporaryDirectory(prefix="nodock-updates-") as tmp:
+        repo = Path(tmp) / "repo.git"
+        code, _, _ = await _run_git(["init", "--bare", "--quiet", "--", str(repo)], timeout=15.0, message="git init")
+        if code == 0:
+            code, _ = await _git(repo, "remote", "add", "--", "origin", url)
+        if code == 0:
+            code, _ = await _git(
+                repo, "fetch", "--quiet", "--depth=1", "--no-tags", "--", "origin", f"refs/heads/{clean}",
+                timeout=DEEPEN_TIMEOUT,
+            )
+        if code != 0:
+            raise GitRemoteError("Lecture du depot Git impossible.")
+        _, head = await _git(repo, "rev-parse", "--verify", "FETCH_HEAD")
+        target = valid_commit(head.strip())
+        if not target:
+            raise GitRemoteError("Commit Git distant invalide.")
+        return await commits_between(repo, deployed, target, branch=clean)

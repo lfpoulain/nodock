@@ -4,10 +4,12 @@ NoDock lance un script Python, un petit site Node ou un site statique depuis un 
 Git, sur un serveur Debian/Ubuntu, **sans Docker**. Chaque app reçoit son runtime
 (Python standalone ou Node officiel), son environnement, son port et un process PM2.
 
-Tout l'usage repose sur **quatre états**. L'aperçu de chaque app les présente en deux
-questions : **Déployé** (ce qui tourne en ce moment) à côté de **Prochain deploy** (ce que
-le bouton Deployer va appliquer : nouveau commit du dépôt Git, configuration et variables
-enregistrées). Le **dossier persistant** (`data/`) est affiché à part : aucun deploy n'y touche.
+Tout l'usage repose sur **quatre états**. L'aperçu de chaque app les réunit dans une carte
+**Version**, lue comme une petite frise : en bas la version en ligne (**Déployé**), au-dessus
+ce qu'un deploy apporterait (**Prochain deploy**) : les nouveaux commits du **dépôt Git**,
+avec leur titre, leur auteur et leur date, et tes réglages enregistrés. L'en-tête dit
+« À jour » ou « Mise à jour disponible ». Le **dossier persistant** (`data/`) est affiché à
+part : aucun deploy n'y touche.
 
 | État | Ce que c'est | Où c'est stocké |
 | --- | --- | --- |

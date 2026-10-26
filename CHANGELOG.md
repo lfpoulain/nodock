@@ -2,6 +2,18 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
+## [1.3.0] — 2026-10-26
+
+- **Carte Version** dans l'aperçu, à la place des panneaux « Déployé » et « Prochain deploy » :
+  une petite frise avec la version en ligne en bas et, au-dessus, ce qu'une mise à jour
+  apporterait. On y voit les nouveaux commits du dépôt (titre, auteur, date) et les réglages
+  enregistrés. L'en-tête dit « À jour » ou « Mise à jour disponible », avec un seul bouton
+  « Voir et déployer ».
+- Le récap de deploy reprend la même frise pour le code, et son tableau de configuration
+  compare « Actuellement » et « Après ce deploy ».
+- Nouvelle API `GET /api/v1/apps/<app>/updates` : l'état Git plus les nouveaux commits, lus
+  dans un clone temporaire, sans toucher à l'app.
+
 ## [1.2.1] — 2026-10-23
 
 - Aperçu plus compact quand rien n'attend : Déployé, Prochain deploy et le dossier persistant

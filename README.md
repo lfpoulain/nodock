@@ -17,10 +17,10 @@ les logs restent des logs : rien n'est caché dans une image.
 - **Reproductible sans l'hôte** : chaque app a son Python standalone ou son Node officiel
   (vérifiés par SHA-256), son venv ou son npm, et ses binaires (`yq`, `ffmpeg`…) installés
   par [aqua](https://aquaproj.github.io) avec une version figée, sans `apt`.
-- **Lisible** : chaque app montre côte à côte ce qui est **déployé** et ce que le
-  **prochain deploy** va changer (nouveau commit, configuration, variables), avec ses
-  **dossier persistant** (`data/`) à part. Enregistrer ne change jamais ce qui tourne ; tout passe
-  par un récap avant d'être appliqué.
+- **Lisible** : chaque app montre sa version en ligne et, juste au-dessus, ce qu'une mise à
+  jour apporterait : les nouveaux commits du dépôt (titre, auteur, date) et tes réglages
+  enregistrés. Le **dossier persistant** (`data/`) est à part. Enregistrer ne change jamais
+  ce qui tourne ; tout passe par un récap avant d'être appliqué.
 - **Récupérable** : retour arrière automatique si un deploy échoue, sauvegarde avant chaque
   deploy, restauration (jusqu'à la copie complète du venv), relance des apps après un reboot.
 

@@ -1,4 +1,4 @@
-/* App page (app_detail.html): anchor scroll, delete confirmation, lazy Git status, state polling.
+/* App page (app_detail.html): anchor scroll, delete confirmation, version card (lazy Git check), state polling.
  * Jinja values come from data-* attributes of #app-page: data-app, data-scroll-to,
  * data-pending-count and data-state (JSON: display_status, active_job_id, has_changes, last_deploy_status). */
 (function () {
@@ -28,20 +28,17 @@
     });
   }
 
-  // ---- Depot Git card (lazy ls-remote) and the Deployer badge.
-  const gitCard = document.getElementById('card-git');
-  const gitCommit = gitCard && gitCard.querySelector('[data-git-commit]');
-  const gitChip = gitCard && gitCard.querySelector('[data-git-chip]');
-  const gitChecked = gitCard && gitCard.querySelector('[data-git-checked]');
+  // ---- Version card (Apercu): the lazy Git check (/updates) adds the new commits above the version online,
+  // sets the title, and counts a new commit in the Deployer badge.
+  const versionCard = document.querySelector('[data-version]');
+  const timeline = versionCard && versionCard.querySelector('[data-version-timeline]');
+  const versionTitle = versionCard && versionCard.querySelector('[data-version-title]');
+  const versionSub = versionCard && versionCard.querySelector('[data-version-sub]');
+  const versionCta = versionCard && versionCard.querySelector('[data-version-cta]');
+  const gitChecked = versionCard && versionCard.querySelector('[data-git-checked]');
   const deployBadge = document.getElementById('deploy-badge');
   const deployBtn = document.getElementById('deploy-btn');
   const basePending = Number(page.dataset.pendingCount || 0);
-  const GIT_STATES = {
-    up_to_date: ['ok', 'A jour'],
-    new_commit: ['new', 'Nouveau commit disponible'],
-    unknown: ['muted', 'Commit deploye inconnu'],
-    error: ['pending', 'Verification impossible'],
-  };
 
   function setDeployBadge(newCommit) {
     if (!deployBadge || !deployBtn) return;
@@ -56,50 +53,92 @@
     deployBtn.title = text;
   }
 
-  function checkedLabel(result) {
-    if (result.checked_at_label) return result.checked_at_label;
-    let when = result.checked_at;
-    if (typeof when === 'number' && when < 1e12) when *= 1000;
-    const date = when ? new Date(when) : new Date();
-    return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
   }
 
-  function renderGit(result) {
-    const [kind, label] = GIT_STATES[result.state] || GIT_STATES.error;
-    if (gitCommit) {
-      gitCommit.textContent = result.remote_commit ? result.remote_commit.slice(0, 7) : '-';
-      gitCommit.title = result.remote_commit || '';
+  // One timeline node, built with textContent only: commit subjects come from the repository.
+  function node(title, metaParts, tag) {
+    const item = el('li', 'version-node is-commit');
+    item.append(el('span', 'node-dot'));
+    const main = el('div', 'node-main');
+    main.append(el('div', 'node-title', title));
+    const meta = el('div', 'node-meta');
+    metaParts.filter(Boolean).forEach(([text, mono]) => meta.append(el(mono ? 'code' : 'span', mono ? 'mono' : '', text)));
+    main.append(meta);
+    item.append(main);
+    if (tag) item.append(el('span', 'node-tag', tag));
+    return item;
+  }
+
+  function commitNodes(result) {
+    if (result.rewritten) {
+      return [node("L'historique de la branche a change", [['le code sera remplace par la derniere version']], 'nouveau')];
     }
-    if (gitChip) {
-      const chip = document.createElement('span');
-      chip.className = `chip chip-${kind}`;
-      chip.textContent = label;
-      if (result.message) chip.title = result.message;
-      gitChip.replaceChildren(chip);
+    const nodes = (result.commits || []).map((commit) => node(
+      commit.subject || commit.short,
+      [[commit.short, true], commit.author && [commit.author], commit.date_label && [commit.date_label]],
+      'nouveau',
+    ));
+    if (result.more) nodes.push(node(`+${result.more} autre${result.more > 1 ? 's' : ''} commit${result.more > 1 ? 's' : ''}`, []));
+    if (!nodes.length) {
+      const short = (result.remote_commit || '').slice(0, 7);
+      nodes.push(node('Nouvelle version sur le depot', [short && [short, true]], 'nouveau'));
     }
-    if (gitChecked) gitChecked.textContent = `verifie a ${checkedLabel(result)}`;
-    // Compact overview (nothing pending): a new commit is something to deploy after all.
+    return nodes;
+  }
+
+  function newCommitsText(result) {
+    const count = result.count;
+    if (typeof count !== 'number') return 'Nouveaux commits';
+    return count === 1 ? '1 nouveau commit' : `${count} nouveaux commits`;
+  }
+
+  function renderUpdates(result) {
     const newCommit = result.state === 'new_commit';
-    page.querySelectorAll('[data-git-recap]').forEach((link) => { link.hidden = !newCommit; });
-    page.querySelectorAll('[data-same-chip]').forEach((chip) => { chip.hidden = newCommit; });
+    const settings = versionCard.dataset.settings === '1';
+    const branch = result.branch || versionCard.dataset.branch || '';
+    timeline.querySelectorAll('.is-commit').forEach((item) => item.remove());
+    if (newCommit) timeline.prepend(...commitNodes(result));
+    const update = newCommit || settings;
+    versionCard.classList.toggle('is-update', update);
+    if (versionCta) versionCta.hidden = !update;
+    if (versionTitle && versionSub) {
+      if (newCommit) {
+        versionTitle.textContent = 'Mise a jour disponible';
+        versionSub.textContent = `${newCommitsText(result)} sur ${branch}${settings ? ', et tes reglages enregistres.' : '.'}`;
+      } else if (settings) {
+        versionTitle.textContent = 'Mise a jour disponible';
+        versionSub.textContent = 'Tes reglages enregistres ne sont pas encore en ligne.';
+      } else if (result.state === 'up_to_date') {
+        versionTitle.textContent = 'A jour';
+        versionSub.textContent = `La version en ligne est le dernier commit de ${branch}.`;
+      } else {
+        versionTitle.textContent = 'Version en ligne';
+        versionSub.textContent = result.message || 'Verification du depot Git impossible.';
+      }
+    }
+    if (gitChecked) gitChecked.textContent = result.checked_at_label ? `- verifie a ${result.checked_at_label}` : '';
     setDeployBadge(newCommit);
   }
 
-  async function loadGit(refresh) {
-    if (!gitCommit) return;
-    gitCommit.textContent = 'verification...';
+  async function loadUpdates(refresh) {
+    if (gitChecked) gitChecked.textContent = '- verification...';
     try {
-      renderGit(await NoDock.fetchJSON(`${apiBase}/git-status${refresh ? '?refresh=1' : ''}`));
+      renderUpdates(await NoDock.fetchJSON(`${apiBase}/updates${refresh ? '?refresh=1' : ''}`));
     } catch (error) {
       if (error && error.sessionExpired) return;
-      renderGit({ state: 'error', message: (error && error.message) || 'Verification impossible.' });
+      renderUpdates({ state: 'error', message: (error && error.message) || 'Verification du depot Git impossible.' });
     }
   }
 
-  if (gitCommit) {
-    const refreshButton = gitCard.querySelector('[data-git-refresh]');
-    if (refreshButton) refreshButton.addEventListener('click', () => loadGit(true));
-    loadGit(false);
+  if (versionCard && timeline && versionCard.dataset.draft !== '1') {
+    const refreshButton = versionCard.querySelector('[data-git-refresh]');
+    if (refreshButton) refreshButton.addEventListener('click', () => loadUpdates(true));
+    loadUpdates(false);
   }
 
   // ---- State polling: reload when the app changed, unless a form holds unsaved input.

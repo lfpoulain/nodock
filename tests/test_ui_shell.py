@@ -341,8 +341,8 @@ class AppFrameTests(ShellTestCase):
         self.create()
         html = self.get("/apps/sample")
         for expected in (
-            "jamais deploye", "Premier deploy a faire", "Rien n'est deploye pour l'instant.", "Depot Git",
-            "Prochain deploy", "Dossier persistant", "Aucune sauvegarde", "Aucun fichier conserve",
+            "jamais deploye", "Pas encore en ligne", "Lancer le premier deploy", "Depot Git",
+            "Dossier persistant", "Aucune sauvegarde", "Aucun fichier conserve",
             "Le dernier commit sera installe au premier deploy.", "Aucun deploy pour l'instant.",
             "Emplacements sur le serveur", "Taches recentes", "Node (prevu)", "/fixture.git @ main",
             'href="/apps/sample/deploy"', 'data-spinner-title="Preparation du recap"', "Apercu", "Sauvegardes",
@@ -369,14 +369,15 @@ class AppFrameTests(ShellTestCase):
         for expected in (
             'href="http://testserver:18777"', "Ouvrir", "Arreter", "Redemarrer", "Logs",
             "Relance la version deployee (abcdef1). N'applique pas les modifications en attente.",
-            "Fix the login page", "Port 18777", "Identique au deploye", "Modifier la configuration",
-            "Ouvrir l'app", "data/ : 0 octet", "Node 24.1.0",
+            "Fix the login page", "Port 18777", "data/ : 0 octet", "Node 24.1.0", "Verification du depot Git...",
         ):
             self.assertIn(expected, html)
         self.assertNotIn('id="pending-bar"', html)
-        # Nothing pending: one compact card instead of the two panels.
-        self.assertIn('class="state-summary" id="state-strip"', html)
-        self.assertNotIn('class="deploy-flow"', html)
+        # Nothing pending: the version card shows only the version online, without a deploy button.
+        self.assertIn('class="version-card" id="state-strip"', html)
+        self.assertIn('class="version-node is-live" id="card-deployed"', html)
+        self.assertIn("data-version-cta hidden", html)
+        self.assertNotIn("Mise a jour disponible", html)
         danger = self.get("/apps/sample?tab=config")
         for expected in ("Vider le dossier persistant", "Deployer en vidant data/", "/apps/sample/deploy?reset_data=1"):
             self.assertIn(expected, danger)
@@ -407,12 +408,12 @@ class AppFrameTests(ShellTestCase):
         self.assertIn('class="btn-badge" id="deploy-badge">3<', html)
         self.assertIn("Deployer (3 modifications en attente)", html)
         self.assertEqual(html.count('class="tab-dot"'), 2)
-        # Prochain deploy panel: one line per changed field, then the variable counts.
-        for line in ("Port : ", ">1 nouveau, 1 modifie<"):
+        # Version card: the saved settings sit above the version online, one line per field, then the variables.
+        for line in ("Mise a jour disponible", "Tes reglages enregistres", "Port : ", "Variables : 1 nouveau, 1 modifie"):
             self.assertIn(line, html)
-        self.assertIn("Voir le recap", html)
-        self.assertNotIn("Identique au deploye", html)
-        self.assertIn('class="deploy-flow" id="state-strip"', html)
+        self.assertIn('class="version-card is-update" id="state-strip"', html)
+        self.assertIn("Voir et deployer", html)
+        self.assertNotIn("data-version-cta hidden", html)
         other_tab = self.get("/apps/sample?tab=files")
         self.assertIn('class="tab active" href="/apps/sample?tab=files"', other_tab)
         self.assertIn('id="panel-files"', other_tab)
