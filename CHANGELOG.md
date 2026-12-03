@@ -29,6 +29,8 @@ Prêt pour un VPS, géré à distance, avec des apps publiées en HTTPS.
   `ProtectSystem=full`, `PrivateTmp`, aucune capability) ; `NODOCK_HARDEN=0` le retire.
 - Derrière un reverse proxy local, la limite de connexions compte la vraie adresse du client
   (`NODOCK_TRUSTED_PROXIES`).
+- Ménage : code mort retiré (`env_refs` et des fonctions plus appelées), modèles d'issue et
+  de pull request, `shellcheck` dans l'intégration continue.
 
 ## [1.5.0] — 2026-10-26
 

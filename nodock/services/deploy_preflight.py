@@ -49,14 +49,6 @@ class DeployPreflight:
     def blocking(self) -> bool:
         return bool(self.errors)
 
-    @property
-    def error_count(self) -> int:
-        return len(self.errors)
-
-    @property
-    def warning_count(self) -> int:
-        return len(self.warnings)
-
 
 @dataclass(frozen=True)
 class _CommandCheck:

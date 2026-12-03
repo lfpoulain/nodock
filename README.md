@@ -30,6 +30,8 @@ PM2 process. Files stay files and logs stay logs: nothing is hidden in an image.
   changes what runs; every deploy goes through a recap.
 - **Recoverable**: automatic rollback when a deploy fails, a backup before each deploy,
   restores (down to a full copy of the venv), and apps restarted after a reboot.
+- **Ready for a VPS**: HTTPS through Caddy, two-factor login, firewall, and a Publication
+  tab that puts any app online on its own domain (DNS check, IP allowlist, password).
 
 ```bash
 git clone https://github.com/lfpoulain/nodock.git
@@ -61,6 +63,8 @@ les logs restent des logs : rien n'est caché dans une image.
   ce qui tourne ; tout passe par un récap avant d'être appliqué.
 - **Récupérable** : retour arrière automatique si un deploy échoue, sauvegarde avant chaque
   deploy, restauration (jusqu'à la copie complète du venv), relance des apps après un reboot.
+- **Prêt pour un VPS** : HTTPS avec Caddy, double authentification, pare-feu, et un onglet
+  **Publication** qui met chaque app en ligne sur son domaine en quelques clics.
 
 ### En images
 
@@ -82,6 +86,8 @@ les logs restent des logs : rien n'est caché dans une image.
 | Données | dossier persistant `data/` et fichiers conservés entre les deploys (base SQLite, uploads…) |
 | Sauvegardes | avant chaque deploy et à la demande, restauration normale ou copie complète |
 | Outils | binaires par app via aqua (version figée, test, suggestions d'après le code) |
+| Publication | onglet par app : domaine en HTTPS (Caddy, Let's Encrypt), vérification DNS, IP autorisées, mot de passe, journal des visites |
+| Sécurité | double authentification, en-têtes stricts, mode VPS (HTTPS, pare-feu), services systemd isolés |
 | Accès | sous-domaine par app (template d'URL) et lien IP:port |
 
 ### Démarrage rapide

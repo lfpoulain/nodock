@@ -176,12 +176,6 @@ def detect_runtime(
     return detect(DirectoryReader(project_dir), use_repo_config=use_repo_config, runtime_type=runtime_type).values
 
 
-def detect_runtime_from_remote_files(
-    files: Mapping[str, str], paths: Iterable[str] = ()
-) -> dict[str, str | int | None]:
-    return detect(MappingReader(files, paths)).values
-
-
 def detect(reader: FileReader, *, use_repo_config: bool = True, runtime_type: str | None = None) -> Detection:
     """Detect runtime, commands and package manager, and where each value comes from.
 

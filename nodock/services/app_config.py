@@ -11,7 +11,7 @@ from nodock.models import App
 from nodock.services.nodock_config import NodockConfig, NodockConfigError, parse_config_document
 from nodock.services.instance_config import normalize_subdomain
 from nodock.services.node_runtimes import normalize_node_version
-from nodock.services.persistence import merge_persistent_paths, normalize_persistent_path
+from nodock.services.persistence import merge_persistent_paths
 from nodock.services.run_mode import DEFAULT_RUN_MODE
 from nodock.services.start_processes import StartProcess, start_processes_to_yaml
 from nodock.services.tool_config import SystemTool, ToolPackage, tools_to_yaml
@@ -153,15 +153,6 @@ def sync_app_cache_from_config(app: App, config: AppConfig) -> None:
     if config.port is not None:
         # "auto" keeps the port reserved by the last deploy: it stays sticky (SPEC S3).
         app.port = config.port
-
-
-def with_storage_path(config: AppConfig, rel_path: str) -> AppConfig:
-    return replace(config, storage_paths=merge_persistent_paths(config.storage_paths, (rel_path,)))
-
-
-def without_storage_path(config: AppConfig, rel_path: str) -> AppConfig:
-    clean = normalize_persistent_path(rel_path)
-    return replace(config, storage_paths=tuple(path for path in config.storage_paths if path != clean))
 
 
 def import_repo_model(prepared: AppConfig, repo: NodockConfig) -> AppConfig:

@@ -1,0 +1,37 @@
+name: Bug
+description: Something does not work as expected / Quelque chose ne marche pas
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problem? Do not open a public issue: see SECURITY.md.
+        Un probleme de securite ? Pas d'issue publique : voir SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: NoDock version
+      description: "Version in pyproject.toml, or: /opt/nodock/venv/bin/pip show nodock"
+      placeholder: "1.6.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Server OS
+      placeholder: "Ubuntu 24.04"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / Ce qui s'est passe
+      description: What you did, what you expected, what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant lines of the task log or of logs/nodock.err.log. Remove secrets first.
+      render: text

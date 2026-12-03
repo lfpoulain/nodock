@@ -77,25 +77,6 @@ def parse_env_text(text: str, *, skip_reserved: bool = False, errors: list[str] 
     return values
 
 
-def env_values_from_rows(keys: list[str], values: list[str]) -> dict[str, str]:
-    """Validate editor rows (one key and one value per row); blank rows are ignored."""
-
-    result: dict[str, str] = {}
-    for index, raw_key in enumerate(keys):
-        value = values[index] if index < len(values) else ""
-        if not raw_key.strip():
-            if value:
-                raise EnvParseError("Une valeur n'a pas de nom de variable.")
-            continue
-        key = validate_env_key(raw_key)
-        if key in result:
-            raise EnvParseError(f"Variable dupliquee: {key}.")
-        result[key] = value
-    if len(render_env_text(result).encode("utf-8")) > MAX_ENV_TEXT_BYTES:
-        raise EnvParseError("Le bloc de variables est trop volumineux.")
-    return result
-
-
 def render_env_text(values: dict[str, str]) -> str:
     if not values:
         return ""

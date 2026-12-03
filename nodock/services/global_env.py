@@ -86,10 +86,3 @@ def write_global_env(settings: Settings, pairs: list[tuple[str, str]]) -> None:
         }
     }
     atomic_write_text(path, yaml.safe_dump(data, sort_keys=False, allow_unicode=False))
-
-
-def global_env_choices(settings: Settings) -> list[dict[str, str]]:
-    return [
-        {"ref": f"global:{entry.key}", "label": f"Partagee - {entry.key}", "value": entry.value}
-        for entry in read_global_env(settings)
-    ]

@@ -14,12 +14,11 @@ from nodock.services.app_config import (
     parse_app_config_text,
     read_app_config,
 )
-from nodock.services.env_vars import EnvParseError
+from nodock.services.env_vars import EnvParseError, parse_env_text
 from nodock.services.app_env import (
-    merge_local_env_values,
     read_local_env_values,
+    write_local_env_values,
     runtime_env_path,
-    write_local_env_text,
     write_runtime_env_text,
 )
 from nodock.services.aqua_tools import _aqua_config_data, app_tools_env, write_app_aqua_files
@@ -253,12 +252,10 @@ env_file: .env
 
             # Typed input must explain why PORT is refused instead of silently dropping it.
             with self.assertRaisesRegex(EnvParseError, "PORT est reserve"):
-                write_local_env_text(root, config, "PORT=1234\nTOKEN=abc\n")
-            write_local_env_text(root, config, "TOKEN=abc\n")
-            imported = merge_local_env_values(root, config, {"TOKEN": "def", "API_URL": "http://localhost"})
+                parse_env_text("PORT=1234\nTOKEN=abc\n")
+            write_local_env_values(root, config, parse_env_text("TOKEN=abc\n"))
 
-            self.assertEqual(imported, 1)
-            self.assertEqual(read_local_env_values(root, config), {"API_URL": "http://localhost", "TOKEN": "abc"})
+            self.assertEqual(read_local_env_values(root, config), {"TOKEN": "abc"})
 
     def test_runtime_env_replaces_legacy_storage_symlink(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

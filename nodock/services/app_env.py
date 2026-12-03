@@ -57,23 +57,3 @@ def write_local_env_values(root: Path, config: AppConfig, values: dict[str, str]
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(path, render_env_text(values))
     return path
-
-
-def write_local_env_text(root: Path, config: AppConfig, text: str) -> tuple[Path, dict[str, str]]:
-    """Save user-typed KEY=value text; NoDock-owned keys such as PORT are rejected with an explanation."""
-
-    values = parse_env_text(text)
-    return write_local_env_values(root, config, values), values
-
-
-def merge_local_env_values(root: Path, config: AppConfig, values: dict[str, str]) -> int:
-    existing = read_local_env_values(root, config)
-    imported = 0
-    for key, value in sorted(values.items()):
-        if key in existing:
-            continue
-        existing[key] = value
-        imported += 1
-    if imported or not local_env_path(root, config).exists():
-        write_local_env_values(root, config, existing)
-    return imported

@@ -39,7 +39,6 @@ PLAN_ERRORS = (RuntimeError, OSError, ValueError, GitRemoteError)
 # The plan is always built and checked with these: the reset choice is a checkbox of the confirm form.
 PLAN_TRIGGER = "manual"
 TRUE_VALUES = {"1", "true", "yes", "on"}
-BUSY_WARNING = "Une tache est deja en cours pour cette app."
 RUNTIME_NAMES = {"python": "Python", "node": "Node", "static": "Site statique"}
 # Display labels of the config fields compared by app_state.pending_changes (vocabulary of BLUEPRINT 1.2).
 CONFIG_LABELS = {

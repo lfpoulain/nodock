@@ -12,7 +12,6 @@ from nodock.services.detection import (
     MappingReader,
     detect,
     detect_runtime,
-    detect_runtime_from_remote_files,
     python_command_with_port,
     static_command_with_python_binary,
 )
@@ -187,7 +186,7 @@ class NodeDetectionTests(unittest.TestCase):
             "pnpm-lock.yaml": "",
         }
 
-        detected = detect_runtime_from_remote_files(files, set(files))
+        detected = detect(MappingReader(files, set(files))).values
 
         self.assertEqual(detected["runtime_type"], "node")
         self.assertIsNone(detected["runtime_version"])
@@ -267,7 +266,7 @@ network:
             "package.json": json.dumps({"scripts": {"dev": "vite"}}),
         }
 
-        detected = detect_runtime_from_remote_files(files, set(files))
+        detected = detect(MappingReader(files, set(files))).values
 
         self.assertEqual(detected["runtime_type"], "python")
         self.assertEqual(detected["start_command"], "python main.py")
@@ -281,7 +280,7 @@ network:
             "main.py": "print('hi')\n",
         }
         for detected in (
-            detect_runtime_from_remote_files(files),
+            detect(MappingReader(files)).values,
             detect(MappingReader(files)).values,
         ):
             self.assertEqual(detected["runtime_type"], "python")

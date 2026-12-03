@@ -19,12 +19,11 @@ from nodock.services.app_config import (
 )
 from nodock.services.env_vars import (
     EnvParseError,
-    env_values_from_rows,
     parse_env_text,
     render_env_text,
     render_runtime_env_file,
 )
-from nodock.services.global_env import global_env_choices, read_global_env, write_global_env
+from nodock.services.global_env import read_global_env, write_global_env
 from nodock.services.instance_config import InstanceConfig, app_direct_url, app_open_url, read_instance_config
 from nodock.services.nodock_config import NodockConfigError, parse_nodock_config_text, read_nodock_config
 from nodock.services.start_processes import parse_start_processes, start_processes_from_pairs
@@ -193,17 +192,6 @@ class EnvRoundTripTests(unittest.TestCase):
         values = {f"KEY_{index}": value for index, value in enumerate(TRICKY_ENV_VALUES)}
         self.assertEqual(parse_env_text(render_env_text(values)), values)
 
-    def test_editor_rows_name_the_offending_key(self) -> None:
-        self.assertEqual(env_values_from_rows(["A", "", "B"], ["1", "", "two words"]), {"A": "1", "B": "two words"})
-        for keys, values, expected in (
-            (["API-KEY"], ["x"], "API-KEY"),
-            (["A", "A"], ["1", "2"], "dupliquee: A"),
-            (["PORT"], ["3000"], "PORT est reserve"),
-            ([""], ["orphan"], "pas de nom"),
-        ):
-            with self.subTest(keys=keys), self.assertRaisesRegex(EnvParseError, expected):
-                env_values_from_rows(keys, values)
-
     def test_lenient_read_reports_damaged_lines(self) -> None:
         errors: list[str] = []
         values = parse_env_text("GOOD=1\nbad line\nmy-key=2\nPORT=1\n", skip_reserved=True, errors=errors)
@@ -220,9 +208,7 @@ class SharedVariablesTests(unittest.TestCase):
             path.write_text("env:\n  PORT: 8000\n  my-key: x\n  SMTP_HOST: {value: mail, secret: true}\n", encoding="utf-8")
             with self.assertLogs("nodock.services.global_env", level="WARNING"):
                 self.assertEqual([entry.key for entry in read_global_env(settings)], ["SMTP_HOST"])
-                choices = global_env_choices(settings)
                 write_global_env(settings, [("SMTP_HOST", "mail2"), ("", "")])
-            self.assertEqual(choices, [{"ref": "global:SMTP_HOST", "label": "Partagee - SMTP_HOST", "value": "mail"}])
             self.assertTrue(read_global_env(settings)[0].is_secret)
             with self.assertRaisesRegex(EnvParseError, "dupliquee"):
                 write_global_env(settings, [("A", "1"), ("A", "2")])

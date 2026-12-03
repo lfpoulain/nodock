@@ -33,5 +33,6 @@ L'historique des versions est dans [CHANGELOG.md](CHANGELOG.md).
 ## Hors périmètre
 
 - Plusieurs serveurs, orchestration, haute disponibilité.
-- Reverse proxy et certificats intégrés (NoDock génère les liens, le proxy reste externe).
+- Reverse proxy généraliste : NoDock publie ses propres apps avec Caddy, il ne gère pas
+  d'autres sites ni de configuration Caddy écrite à la main.
 - Isolation de type conteneur : les apps sont du code de confiance.

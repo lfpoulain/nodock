@@ -35,7 +35,10 @@ nodock/
   config.py            Settings (variables NODOCK_*), arborescence NODOCK_HOME
   models.py            modèles SQLAlchemy (apps, jobs, deploys, sauvegardes, runtimes)
   migrations/          Alembic (migrations appliquées au démarrage)
-  security.py          sessions signées, CSRF, compte admin
+  security.py          sessions signées, CSRF, compte admin, double authentification
+  totp.py              codes à usage unique (RFC 6238)
+  cli.py               commandes de secours : `nodock disable-2fa`, `nodock reset-password`
+  proxy_apply.py       côté root : valide la liste des publications, écrit la config Caddy
   services/            logique métier, sans HTTP
   web/
     application.py     create_app(), cycle de vie (migrations, reprises au démarrage)
@@ -56,10 +59,11 @@ nodock/
 | Processus | `pm2`, `app_processes` (start/stop, état voulu, reprise), `static_server`, `ports` |
 | Runtimes | `runtimes` (Python), `node_runtimes`, `runtime_pool`, `runtime_usage`, `downloads` (SHA-256, installation atomique), `python_venv`, `node_environment` |
 | Données | `persistence`, `kept_paths` (Conserver/Retirer), `snapshots`, `snapshot_archive`, `restore_backup`, `file_browser`, `paths` |
-| Variables | `env_vars`, `app_env`, `global_env`, `env_refs` |
+| Variables | `env_vars`, `app_env`, `global_env` |
 | Outils | `aqua_tools`, `aqua_registry`, `aqua_catalog`, `tool_view`, `tool_suggestions`, `system_tools` |
 | Création | `detection`, `git_remote`, `apps` |
 | Jobs | `jobs` (file d'exécution, verrous par app, `run_command`, environnement assaini) |
+| Publication | `publishing` (réglages par app, liste pour Caddy, DNS, certificat, journal d'accès) ; `proxy_apply` est copié en root par l'installateur et ne doit importer que la bibliothèque standard |
 
 ### Règles d'implémentation à respecter
 
@@ -70,6 +74,10 @@ nodock/
 - Les opérations disque lourdes passent par un thread (`file_io.run_file_operation`) ;
   les mutations d'une app prennent son verrou (`JobRunner.app_mutation`).
 - Les valeurs Git (URL, branche) sont validées et passées après `--`.
+- Aucun script inline dans les templates (Content-Security-Policy `script-src 'self'`) :
+  le JavaScript va dans `static/js/`, les données dans un `<script type="application/json">`.
+- NoDock ne reçoit aucun droit root : ce qui touche au système passe par une unité root
+  qui revalide ce que NoDock prépare (voir `proxy_apply`).
 
 ## Tests
 
