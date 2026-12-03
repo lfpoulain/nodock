@@ -2,6 +2,12 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+- **Installateur, pare-feu** : une règle SSH déjà présente dans ufw (par exemple limitée à
+  l'IP de l'admin) est gardée telle quelle. Avant, le mode VPS ajoutait `allow 22/tcp` par-dessus
+  et rouvrait SSH à tout Internet.
+
 ## [1.6.0] — 2026-12-03
 
 Prêt pour un VPS, géré à distance, avec des apps publiées en HTTPS.

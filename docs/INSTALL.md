@@ -217,7 +217,8 @@ pare-feu (`sudo ufw allow OpenSSH && sudo ufw enable`). Le trafic est chiffré p
      `/etc/caddy/Caddyfile`) ;
    - active le pare-feu **ufw** : seuls SSH (ports lus dans la config de `sshd`), 80 et 443
      restent ouverts. Le port 8080 et les ports des apps (18000-18999) sont fermés depuis
-     l'extérieur.
+     l'extérieur. Une règle SSH déjà présente (par exemple limitée à ton IP) est gardée
+     telle quelle : l'installateur n'ouvre pas le port SSH à tout le monde par-dessus.
 3. Connecte-toi, puis **Paramètres → Double authentification → Activer** : ajoute la clé
    dans Aegis, 2FAS, Google Authenticator, Bitwarden… À chaque connexion, NoDock demande
    ensuite le mot de passe puis un code à 6 chiffres.
