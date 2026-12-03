@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from nodock.config import app_host_reachable, apps_bind_host
 from nodock.models import NodeVersion, PythonVersion
 from nodock.services.app_config import AppConfig
 from nodock.services.jobs import redact_text
@@ -315,7 +316,9 @@ class _PreflightChecker:
             self._check_python_command(command.label, parts)
         elif self.config.runtime_type == "static" and command.label == "start":
             if "http.server" not in value and "serve" not in parts[0]:
-                self.warn("start", "Commande static non standard. Verifie qu'elle sert bien 0.0.0.0 sur PORT.")
+                self.warn(
+                    "start", f"Commande static non standard. Verifie qu'elle sert bien {apps_bind_host()} sur PORT."
+                )
 
     def _check_node_command(self, label: str, parts: list[str], raw: str) -> None:
         node_script = _node_script_from_parts(parts)
@@ -334,13 +337,13 @@ class _PreflightChecker:
                     self.warn(
                         label,
                         f"Le script {node_script.script} lance Vite sans port NoDock explicite. "
-                        "Passe -- --host 0.0.0.0 --port $PORT sur le process public.",
+                        f"Passe -- --host {apps_bind_host()} --port $PORT sur le process public.",
                     )
-                if not _has_host_all_interfaces(visible_command):
+                if not _has_reachable_host(visible_command):
                     self.warn(
                         label,
-                        f"Le script {node_script.script} lance Vite sans host public explicite. "
-                        "Passe -- --host 0.0.0.0 --port $PORT sur le process public.",
+                        f"Le script {node_script.script} lance Vite sans host explicite joignable par NoDock. "
+                        f"Passe -- --host {apps_bind_host()} --port $PORT sur le process public.",
                     )
             return
 
@@ -478,15 +481,16 @@ def _has_cli_value(command: str, option_names: set[str], accepted_values: set[st
     return False
 
 
-def _has_host_all_interfaces(command: str) -> bool:
+def _has_reachable_host(command: str) -> bool:
+    """An explicit --host on which NoDock reaches the app: every interface, or 127.0.0.1 behind Caddy."""
     parts = _split_command(command) or []
     for index, part in enumerate(parts):
         if part == "--host":
             if index + 1 >= len(parts):
                 return True
-            return parts[index + 1] in {"0.0.0.0", "::"}
+            return app_host_reachable(parts[index + 1])
         if part.startswith("--host="):
-            return part.split("=", 1)[1] in {"0.0.0.0", "::"}
+            return app_host_reachable(part.split("=", 1)[1])
     return False
 
 

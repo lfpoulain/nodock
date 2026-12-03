@@ -240,7 +240,7 @@ class DeployPreflightTests(unittest.TestCase):
 
             self.assertFalse(result.blocking)
             self.assertTrue(any("port NoDock" in issue.message for issue in result.warnings))
-            self.assertTrue(any("host public" in issue.message for issue in result.warnings))
+            self.assertTrue(any("host explicite" in issue.message for issue in result.warnings))
 
     def test_vite_public_start_accepts_host_and_runtime_port_args(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
