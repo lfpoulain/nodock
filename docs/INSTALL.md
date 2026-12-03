@@ -233,6 +233,7 @@ Options de l'installateur en mode VPS :
 | `NODOCK_ALLOWED_IPS` | vide | N'accepte que ces IP/plages, ex. `"203.0.113.4 2001:db8::/32"` |
 | `NODOCK_FIREWALL` | `1` avec un domaine | `0` pour ne pas toucher au pare-feu |
 | `NODOCK_HARDEN` | `1` | `0` pour retirer le bac à sable systemd des services |
+| `NODOCK_SEPARATE_APPS` | `1` | `0` : les apps tournent avec l'utilisateur de NoDock (sans isolation) |
 
 Une installation existante passe en mode VPS en relançant l'installateur avec
 `NODOCK_DOMAIN` (et les mêmes `NODOCK_HOME`, `NODOCK_USER`… qu'avant) : `NODOCK_HOST` et
@@ -288,11 +289,36 @@ Autre possibilité, pour GitLab, Gitea ou un autre hébergeur : une clé SSH de 
 l'utilisateur NoDock (`sudo -u nodock ssh-keygen -t ed25519`, puis ajoute la clé publique
 `/opt/nodock/.ssh/id_ed25519.pub` au dépôt) et une URL `git@...`.
 
+### Isolation des apps
+
+Par défaut (`NODOCK_SEPARATE_APPS=1`), les apps ne tournent plus avec l'utilisateur de NoDock :
+
+- l'utilisateur `nodock-apps` fait tourner PM2, les apps, et toutes les commandes qui
+  exécutent leur code (installation, build, migrations, `pip freeze`, outils) ;
+- il ne peut lire ni la base de NoDock, ni la clé de session, ni la double authentification,
+  ni la clé GitHub, ni les variables partagées, ni `/etc/nodock/nodock.env` : une app
+  compromise ne peut pas prendre la main sur NoDock ;
+- NoDock lui passe ces commandes par le service `nodock-runner` (socket local, sans root ni
+  `sudo`). S'il est arrêté, rien ne se lance à la place avec l'utilisateur de NoDock :
+  `sudo systemctl status nodock-runner`.
+
+**Mise à jour d'une installation existante** : l'installateur crée `nodock-apps`, donne les
+dossiers des apps au groupe `nodock-apps`, puis démarre un nouveau démon PM2 avec cet
+utilisateur. NoDock relance aussitôt les apps qui doivent tourner : elles s'arrêtent quelques
+secondes.
+
+**Limite** : si `NODOCK_HOME` est dans un dossier personnel (`/home/alice/...`),
+`nodock-apps` ne peut pas y accéder ; l'installateur le signale et garde les apps sous
+l'utilisateur de NoDock. Utilise `NODOCK_HOME=/opt/nodock` pour l'isolation.
+
+Les apps partagent encore un même utilisateur et peuvent lire les fichiers des autres apps.
+`NODOCK_SEPARATE_APPS=0` revient à l'ancien fonctionnement.
+
 ### Bac à sable systemd
 
 Par défaut (`NODOCK_HARDEN=1`), `nodock` et `nodock-pm2` tournent avec `NoNewPrivileges`,
 `ProtectSystem=full`, `PrivateTmp`, sans aucune capability, et `ProtectHome` quand
-`NODOCK_HOME` n'est pas sous `/home`. Une app ne peut donc ni utiliser `sudo`, ni écrire dans
+`NODOCK_HOME` n'est pas sous `/home` (`nodock-runner` aussi). Une app ne peut donc ni utiliser `sudo`, ni écrire dans
 `/usr` ou `/etc`. Si une app en a vraiment besoin, réinstalle avec `NODOCK_HARDEN=0`.
 
 ### Secours : 2FA ou mot de passe perdu

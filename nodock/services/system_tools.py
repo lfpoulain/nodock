@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 
 from nodock.services.jobs import append_log
-from nodock.services.paths import ensure_inside
+from nodock.services.paths import ensure_inside, remove_tree
 from nodock.services.tool_config import SystemTool
 
 
@@ -66,7 +66,7 @@ def _link_tool(target: Path, link_path: Path) -> None:
 def _clear_managed_links(bin_dir: Path) -> None:
     for child in bin_dir.iterdir():
         if child.is_dir() and not child.is_symlink():
-            shutil.rmtree(child)
+            remove_tree(child)
         else:
             child.unlink(missing_ok=True)
 
@@ -75,7 +75,7 @@ def _remove_system_tools(root: Path) -> None:
     tools_dir = root / "tools"
     ensure_inside(tools_dir, root)
     if tools_dir.exists():
-        shutil.rmtree(tools_dir)
+        remove_tree(tools_dir)
 
 
 def _prepend_path(current: str, bin_dir: Path) -> str:

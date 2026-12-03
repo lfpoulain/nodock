@@ -271,7 +271,7 @@ class ToolRoutes(WebContext):
                 last_error = f"delai depasse ({int(TEST_TIMEOUT_SECONDS)} s)"
                 break
             try:
-                code, stdout, stderr = await capture_command([binary, flag], env=env, timeout=remaining)
+                code, stdout, stderr = await capture_command([binary, flag], env=env, timeout=remaining, as_app=True)
             except TimeoutError:
                 last_error = f"delai depasse ({int(TEST_TIMEOUT_SECONDS)} s)"
                 break

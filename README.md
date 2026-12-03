@@ -88,7 +88,7 @@ les logs restent des logs : rien n'est caché dans une image.
 | Outils | binaires par app via aqua (version figée, test, suggestions d'après le code) |
 | Dépôts privés | connexion GitHub en un clic (app privée, lecture seule des dépôts choisis), ou clé SSH |
 | Publication | onglet par app : domaine en HTTPS (Caddy, Let's Encrypt), vérification DNS, IP autorisées, mot de passe, journal des visites |
-| Sécurité | double authentification, en-têtes stricts, mode VPS (HTTPS, pare-feu), services systemd isolés |
+| Sécurité | apps isolées de NoDock (utilisateur dédié), double authentification, en-têtes stricts, mode VPS (HTTPS, pare-feu), services systemd isolés |
 | Accès | sous-domaine par app (template d'URL) et lien IP:port |
 
 ### Démarrage rapide

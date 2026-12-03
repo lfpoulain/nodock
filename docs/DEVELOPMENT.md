@@ -77,6 +77,14 @@ nodock/
 - Les valeurs Git (URL, branche) sont validées et passées après `--`.
 - Aucun script inline dans les templates (Content-Security-Policy `script-src 'self'`) :
   le JavaScript va dans `static/js/`, les données dans un `<script type="application/json">`.
+- Toute commande qui exécute du code d'une app (installation, build, pm2, `pip freeze`,
+  binaire d'outil, aqua) passe `as_app=True` à `run_command` / `capture_command` : elle tourne
+  alors avec l'utilisateur des apps via `nodock-runner` (`nodock/runner.py`, bibliothèque
+  standard seulement). NoDock ne lance jamais Git ni un binaire dans un dossier où les apps
+  écrivent (`current/`, `venv/`, `node/`) : les checkouts de deploy sont dans `data/deploy-plans/`.
+- Lire un fichier d'app : `paths.read_app_text` (refuse un lien qui sort du dossier). Supprimer
+  un arbre d'app : `paths.remove_tree`. Après avoir posé des fichiers dans une app (activation,
+  restauration) : `paths.share_with_apps`.
 - NoDock ne reçoit aucun droit root : ce qui touche au système passe par une unité root
   qui revalide ce que NoDock prépare (voir `proxy_apply`).
 

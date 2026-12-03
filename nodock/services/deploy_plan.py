@@ -21,7 +21,7 @@ from nodock.services.deployed_state import valid_commit
 from nodock.services import github_app
 from nodock.services.git_remote import GIT_SAFE_ARGS, git_env, resolve_branch, validate_git_url
 from nodock.services.jobs import run_command
-from nodock.services.paths import app_root, ensure_inside
+from nodock.services.paths import app_root, deploy_plans_dir, ensure_inside, remove_inside
 
 PLAN_MAX_AGE = 24 * 60 * 60
 # Every recap view prepares a shallow clone: keep only the most recent unclaimed ones.
@@ -71,10 +71,7 @@ class DeployPlanService:
         self.settings = settings
 
     def plans_dir(self, app_name: str) -> Path:
-        root = app_root(self.settings, app_name)
-        plans = root / ".nodock" / "deploy-plans"
-        ensure_inside(plans, root)
-        return plans
+        return deploy_plans_dir(self.settings, app_name)
 
     async def build(
         self, config: AppConfig, env: dict[str, str], *, trigger: str = "manual", reset_data: bool = False,
@@ -82,7 +79,10 @@ class DeployPlanService:
     ) -> DeployPlan:
         source_url = validate_git_url(config.source_url or "")
         plans = self.plans_dir(config.name)
-        plans.mkdir(parents=True, exist_ok=True)
+        plans.mkdir(parents=True, exist_ok=True, mode=0o700)
+        legacy = app_root(self.settings, config.name) / ".nodock" / "deploy-plans"
+        if legacy.is_dir():  # before NoDock 1.8, plans lived in the app folder
+            await run_file_operation(remove_inside, legacy, legacy.parent)
         await run_file_operation(_prune_plans, plans, MAX_UNCLAIMED_PLANS - 1)
         token = secrets.token_hex(16)
         directory = plans / token

@@ -2,6 +2,21 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
+## [1.8.0] — 2026-12-03
+
+- **Apps isolées de NoDock** : les apps, PM2 et toutes les commandes qui exécutent leur code
+  (installation, build, migrations, `pip freeze`, outils) tournent avec l'utilisateur
+  `nodock-apps`, via le nouveau service `nodock-runner`. Une app ne peut plus lire la base,
+  la clé de session, la double authentification, la clé GitHub, les variables partagées ni
+  `nodock.env`, donc plus prendre la main sur NoDock. Si le runner est arrêté, rien ne se
+  lance à la place avec l'utilisateur de NoDock. `NODOCK_SEPARATE_APPS=0` garde l'ancien
+  fonctionnement ; les apps d'une installation existante sont relancées avec le nouvel
+  utilisateur à la mise à jour.
+- NoDock ne lance plus Git ni de binaire dans les dossiers où les apps écrivent : les
+  checkouts de deploy sont dans `data/deploy-plans/`, la version du venv vient de
+  `pyvenv.cfg`. Les fichiers d'app sont lus sans suivre un lien qui sort du dossier de l'app.
+- La page Paramètres indique si l'isolation des apps est active.
+
 ## [1.7.1] — 2026-12-03
 
 - **Correction, versions Node** : la recherche échouait entièrement depuis que nodejs.org

@@ -12,7 +12,6 @@ so any later rewrite changes the key.
 from __future__ import annotations
 
 import os
-import subprocess
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
@@ -20,12 +19,12 @@ from datetime import datetime
 from pathlib import Path
 
 from nodock.services.app_config import AppConfig, import_repo_model
-from nodock.services.deployed_state import COMMIT_DETAIL_KEYS, deployed_state_path, load_deployed_state
+from nodock.services.deployed_state import deployed_state_path, load_deployed_state
 from nodock.services.detection import python_command_with_port, with_static_start
 from nodock.services.env_vars import is_reserved_env_key, read_env_example
 from nodock.services.file_io import run_file_operation
 from nodock.services.nodock_config import find_nodock_config, parse_nodock_config_text
-from nodock.services.git_remote import git_env, normalize_branch
+from nodock.services.git_remote import normalize_branch
 from nodock.services.run_mode import RUN_MODE_LABELS
 
 AUTO = "auto"
@@ -156,12 +155,12 @@ def env_example_suggestions(source_dir: Path, prepared_env: Mapping[str, str]) -
     return {key: value for key, value in example.items() if key not in prepared_env and not is_reserved_env_key(key)}
 
 
-def app_env_suggestions(root: Path, prepared_env: Mapping[str, str]) -> dict[str, str]:
+def app_env_suggestions(root: Path, prepared_env: Mapping[str, str], plans: Path | None = None) -> dict[str, str]:
     """Suggestions for an app: the deployed code's .env.example, then the one of the commit the
-    latest deploy recap targets (it wins: that is the code the next deploy installs)."""
+    latest deploy recap targets (it wins: that is the code the next deploy installs). `plans`: the
+    app's deploy plans folder (paths.deploy_plans_dir)."""
     sources = [root / "current"]
-    plans = root / ".nodock" / "deploy-plans"
-    checkouts = [path for path in plans.glob("*/source") if path.is_dir()] if plans.is_dir() else []
+    checkouts = [path for path in plans.glob("*/source") if path.is_dir()] if plans and plans.is_dir() else []
     if checkouts:
         sources.append(max(checkouts, key=lambda path: path.stat().st_mtime))
     suggestions: dict[str, str] = {}
@@ -171,12 +170,13 @@ def app_env_suggestions(root: Path, prepared_env: Mapping[str, str]) -> dict[str
 
 
 def _load_deployed_info(root: Path) -> tuple[DeployedInfo | None, bool]:
-    """The deployed info, and False when a failed `git log` left it incomplete (not to be cached)."""
+    """The deployed info (always complete: the second value is kept for the cache callers)."""
     state = load_deployed_state(root)
     if state is None:
         return None, True
-    details = dict(state.commit) or _git_commit_details(root / "current", state.commit_hash)
-    found = details or {}
+    # Deploys older than the stored commit details show no subject: NoDock never runs Git in
+    # current/, a folder the apps can write to (a planted repository config would run as NoDock).
+    found = dict(state.commit)
     info = DeployedInfo(
         config=state.config,
         env=dict(state.env),
@@ -189,7 +189,7 @@ def _load_deployed_info(root: Path) -> tuple[DeployedInfo | None, bool]:
         runtime_version=state.runtime_version,
         source_config=state.source_config,
     )
-    return info, details is not None
+    return info, True
 
 
 # Per app root: (cache key, value). Keys change whenever the files or values behind them change.
@@ -304,24 +304,4 @@ def _field_value(config: AppConfig, key: str) -> str:
 
 def _app_env(values: Mapping[str, str]) -> dict[str, str]:
     return {key: value for key, value in values.items() if not is_reserved_env_key(key)}
-
-
-def _git_commit_details(current: Path, commit: str | None) -> dict[str, str] | None:
-    """Fallback for deploys recorded before commit details were stored in the deployed state.
-
-    Empty when there is nothing to read, None when `git log` could not run (it may work next time).
-    """
-    if not commit or not (current / ".git").exists():
-        return {}
-    try:
-        result = subprocess.run(
-            ["git", "-C", str(current), "log", "-1", "--format=%s%x00%an%x00%cI", commit, "--"],
-            capture_output=True, text=True, timeout=5, env=git_env(), stdin=subprocess.DEVNULL,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    fields = result.stdout.strip().split("\0")
-    if result.returncode != 0 or len(fields) != len(COMMIT_DETAIL_KEYS):
-        return {}
-    return dict(zip(COMMIT_DETAIL_KEYS, fields))
 

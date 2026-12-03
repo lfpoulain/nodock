@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import subprocess
 from dataclasses import replace
 from datetime import timezone
 from pathlib import Path
@@ -17,8 +16,8 @@ from nodock.services.app_config import AppConfig, read_app_config, sync_app_cach
 from nodock.services.app_env import read_local_env_values, runtime_env_path
 from nodock.services.deployed_state import deployed_state_path, record_deployed_state, valid_commit
 from nodock.services.env_vars import parse_env_text
-from nodock.services.paths import app_root
-from nodock.services.jobs import host_env, redact_text
+from nodock.services.paths import app_root, read_app_text
+from nodock.services.jobs import redact_text
 
 logger = logging.getLogger(__name__)
 
@@ -83,13 +82,23 @@ def _deployed_env(root: Path, config: AppConfig) -> dict[str, str]:
 
 
 def _checkout_commit(current: Path) -> str | None:
-    if not (current / ".git").exists():
-        return None
+    """HEAD commit of a legacy checkout, read from the files: Git is never run in current/, which
+    the apps can write to (a planted repository config would run code as NoDock)."""
+    git_dir = current / ".git"
     try:
-        result = subprocess.run(
-            ["git", "-C", str(current), "rev-parse", "--verify", "HEAD"],
-            capture_output=True, text=True, timeout=5, env=host_env(), stdin=subprocess.DEVNULL,
-        )
-    except (OSError, subprocess.TimeoutExpired):
+        head = read_app_text(git_dir / "HEAD", current).strip()
+        if not head.startswith("ref: "):
+            return valid_commit(head)
+        ref = head.removeprefix("ref: ").strip()
+        if not ref.startswith("refs/") or ".." in ref.split("/"):
+            return None
+        loose = git_dir / ref
+        if loose.is_file():
+            return valid_commit(read_app_text(loose, current).strip())
+        for line in read_app_text(git_dir / "packed-refs", current).splitlines():
+            sha, _, name = line.partition(" ")
+            if name.strip() == ref:
+                return valid_commit(sha.strip())
+    except (OSError, ValueError, UnicodeDecodeError):
         return None
-    return valid_commit(result.stdout.strip()) if result.returncode == 0 else None
+    return None

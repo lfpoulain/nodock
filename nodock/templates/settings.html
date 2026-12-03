@@ -327,6 +327,8 @@
           <div class="v"><code class="code-inline">NODOCK_SECURE_COOKIES</code></div>
           <div class="k">Double authentification</div>
           <div class="v"><a href="#two-factor">{{ 'activee' if totp_enabled else 'desactivee' }}</a></div>
+          <div class="k">Isolation des apps</div>
+          <div class="v">{% if settings.runner_socket %}active : les apps tournent avec leur propre utilisateur ({{ settings.apps_group }}){% else %}desactivee : les apps tournent avec l'utilisateur de NoDock{% endif %}</div>
         </div>
       </div>
     </div>

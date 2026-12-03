@@ -25,6 +25,11 @@ NODOCK_FIREWALL="${NODOCK_FIREWALL:-0}"
 NODOCK_PUBLIC_IPS="${NODOCK_PUBLIC_IPS:-}"
 CADDY_MIN_MINOR=8  # handle_errors with status codes, basic_auth, log file mode: Caddy 2.8+
 NODOCK_HARDEN="${NODOCK_HARDEN:-1}"
+# App isolation, step 1: the apps (PM2, installs, builds) run as their own user, which cannot read
+# NoDock's database and secrets. NODOCK_SEPARATE_APPS=0 keeps them under the NoDock user.
+NODOCK_SEPARATE_APPS="${NODOCK_SEPARATE_APPS:-1}"
+NODOCK_APPS_USER="${NODOCK_APPS_USER:-nodock-apps}"
+RUNNER_SOCKET="/run/nodock-runner/runner.sock"
 NODOCK_PORT="${NODOCK_PORT:-8080}"
 NODOCK_ADMIN_USER="${NODOCK_ADMIN_USER:-admin}"
 NODOCK_ADMIN_PASSWORD="${NODOCK_ADMIN_PASSWORD:-}"
@@ -36,6 +41,7 @@ NODOCK_SECURE_COOKIES="${NODOCK_SECURE_COOKIES:-false}"
 NODOCK_ENV_FILE="${NODOCK_ENV_FILE:-/etc/nodock/nodock.env}"
 NODOCK_SERVICE_FILE="${NODOCK_SERVICE_FILE:-/etc/systemd/system/nodock.service}"
 NODOCK_PM2_SERVICE_FILE="${NODOCK_PM2_SERVICE_FILE:-/etc/systemd/system/nodock-pm2.service}"
+NODOCK_RUNNER_SERVICE_FILE="${NODOCK_RUNNER_SERVICE_FILE:-/etc/systemd/system/nodock-runner.service}"
 NODOCK_LOGROTATE_FILE="${NODOCK_LOGROTATE_FILE:-/etc/logrotate.d/nodock}"
 NODOCK_START_SERVICE="${NODOCK_START_SERVICE:-1}"
 
@@ -119,14 +125,41 @@ fi
 NODOCK_GROUP="$(id -gn "$NODOCK_USER")"
 
 install -d -m 0755 "$NODOCK_HOME"
+
+# Who runs the apps. Isolated: user nodock-apps, whose group NoDock also belongs to (to manage the
+# app folders), while NoDock's own folders (data, config, logs) stay closed to it.
+APPS_USER="$NODOCK_USER"
+APPS_GROUP="$NODOCK_GROUP"
+APPS_HOME="$NODOCK_HOME"
+if [[ "$NODOCK_SEPARATE_APPS" == "1" ]]; then
+  if ! id "$NODOCK_APPS_USER" >/dev/null 2>&1; then
+    useradd --system --user-group --home-dir "$NODOCK_HOME/apps-home" --no-create-home \
+      --shell /usr/sbin/nologin "$NODOCK_APPS_USER"
+  fi
+  if runuser -u "$NODOCK_APPS_USER" -- test -x "$NODOCK_HOME"; then
+    APPS_USER="$NODOCK_APPS_USER"
+    APPS_GROUP="$(id -gn "$NODOCK_APPS_USER")"
+    APPS_HOME="$NODOCK_HOME/apps-home"
+    usermod -a -G "$APPS_GROUP" "$NODOCK_USER"
+    install -d -m 2750 -o "$APPS_USER" -g "$APPS_GROUP" "$APPS_HOME"
+  else
+    # NODOCK_HOME inside a private home folder (/home/alice/...): the apps user cannot reach it.
+    echo "Warning: $NODOCK_APPS_USER cannot reach $NODOCK_HOME: apps keep running as $NODOCK_USER." >&2
+    echo "         Use NODOCK_HOME=/opt/nodock to isolate the apps from NoDock." >&2
+    NODOCK_SEPARATE_APPS=0
+  fi
+fi
+
 install -d -m 0750 -o "$NODOCK_USER" -g "$NODOCK_GROUP" \
-  "$NODOCK_HOME/apps" \
   "$NODOCK_HOME/config" \
   "$NODOCK_HOME/data" \
-  "$LOG_DIR" \
+  "$LOG_DIR"
+# Runtimes and tools: run by the apps, written by NoDock only.
+install -d -m 0755 -o "$NODOCK_USER" -g "$NODOCK_GROUP" \
   "$NODOCK_HOME/runtimes" \
   "$NODOCK_HOME/runtimes/python" \
   "$NODOCK_HOME/tools"
+install -d -m 0750 -o "$NODOCK_USER" -g "$APPS_GROUP" "$NODOCK_HOME/apps"
 
 if ! command -v pm2 >/dev/null 2>&1; then
   npm install -g pm2
@@ -143,9 +176,30 @@ fi
 rm -rf "$ROOT/build"
 "$VENV_DIR/bin/python" -m pip install -c "$ROOT/requirements.lock" "$ROOT"
 
-chown -R "$NODOCK_USER:$NODOCK_GROUP" "$NODOCK_HOME"
+chown "$NODOCK_USER:$NODOCK_GROUP" "$NODOCK_HOME"
+find "$NODOCK_HOME" -mindepth 1 -maxdepth 1 ! -name apps ! -name apps-home \
+  -exec chown -R "$NODOCK_USER:$NODOCK_GROUP" {} +
+chmod -R o+rX,o-w "$NODOCK_HOME/runtimes" "$NODOCK_HOME/tools"
+if [[ "$NODOCK_SEPARATE_APPS" == "1" ]]; then
+  # App folders: shared with the apps group, writable, new entries inheriting the group (setgid).
+  chown "$NODOCK_USER:$APPS_GROUP" "$NODOCK_HOME/apps"
+  chmod 2770 "$NODOCK_HOME/apps"
+  chgrp -R "$APPS_GROUP" "$NODOCK_HOME/apps"
+  chmod -R g+rwX "$NODOCK_HOME/apps"
+  find "$NODOCK_HOME/apps" -type d -exec chmod g+s {} +
+else
+  chown -R "$NODOCK_USER:$NODOCK_GROUP" "$NODOCK_HOME/apps"
+  chmod 0750 "$NODOCK_HOME/apps"
+fi
 
 install -d -m 0755 "$(dirname "$NODOCK_ENV_FILE")"
+# Where the current PM2 daemon lives and runs as: a change of user moves the apps to a new daemon.
+OLD_PM2_HOME="$(env_file_value PM2_HOME "$NODOCK_HOME/.pm2")"
+OLD_PM2_USER="$NODOCK_USER"
+if [[ -f "$NODOCK_PM2_SERVICE_FILE" ]]; then
+  OLD_PM2_USER="$(sed -n 's/^User=//p' "$NODOCK_PM2_SERVICE_FILE" | tail -n 1)"
+  OLD_PM2_USER="${OLD_PM2_USER:-$NODOCK_USER}"
+fi
 if [[ ! -f "$NODOCK_ENV_FILE" ]]; then
   # No password given: generate one rather than shipping a guessable admin/admin. Shown once at the end.
   if [[ -z "$NODOCK_ADMIN_PASSWORD" ]]; then
@@ -182,6 +236,17 @@ if [[ "$NODOCK_PROXY" == "1" ]]; then
   set_env_value NODOCK_DOMAIN "$NODOCK_DOMAIN"
   [[ -n "$NODOCK_PUBLIC_IPS" ]] && set_env_value NODOCK_PUBLIC_IPS "$NODOCK_PUBLIC_IPS"
 fi
+if [[ "$NODOCK_SEPARATE_APPS" == "1" ]]; then
+  set_env_value NODOCK_APPS_GROUP "$APPS_GROUP"
+  set_env_value NODOCK_RUNNER_SOCKET "$RUNNER_SOCKET"
+  set_env_value PM2_HOME "$APPS_HOME/.pm2"
+else
+  set_env_value NODOCK_APPS_GROUP ""
+  set_env_value NODOCK_RUNNER_SOCKET ""
+  if [[ "$OLD_PM2_HOME" == "$NODOCK_HOME/apps-home/.pm2" ]]; then
+    set_env_value PM2_HOME "$NODOCK_HOME/.pm2"
+  fi
+fi
 chmod 0600 "$NODOCK_ENV_FILE"
 # The env file above is private; everything written below (Caddy, units) must stay world-readable.
 umask 022
@@ -205,8 +270,7 @@ ProtectHostname=yes
 RestrictSUIDSGID=yes
 RestrictRealtime=yes
 LockPersonality=yes
-CapabilityBoundingSet=
-UMask=0027"
+CapabilityBoundingSet="
   case "$NODOCK_HOME" in
     /home/*|/root|/root/*) ;;  # the NoDock home lives under /home: other homes stay visible
     *) HARDENING="$HARDENING
@@ -216,6 +280,14 @@ fi
 
 PM2_BINARY="$(env_file_value NODOCK_PM2 "$PM2_BINARY")"
 PM2_HOME_DIR="$(env_file_value PM2_HOME "$NODOCK_HOME/.pm2")"
+# Isolated: what NoDock and the apps create in the app folders stays writable by both (group).
+if [[ "$NODOCK_SEPARATE_APPS" == "1" ]]; then
+  SERVICE_UMASK=0002
+  NODOCK_GROUPS="SupplementaryGroups=$APPS_GROUP"
+else
+  SERVICE_UMASK=0027
+  NODOCK_GROUPS=""
+fi
 
 # PM2 runs in its own unit with a minimal environment: the apps never inherit the NoDock
 # secrets of the env file, and restarting NoDock does not stop them. At boot, NoDock starts
@@ -229,10 +301,10 @@ Wants=network-online.target
 
 [Service]
 Type=forking
-User=$NODOCK_USER
-Group=$NODOCK_GROUP
-WorkingDirectory=$NODOCK_HOME
-Environment=HOME=$NODOCK_HOME
+User=$APPS_USER
+Group=$APPS_GROUP
+WorkingDirectory=$APPS_HOME
+Environment=HOME=$APPS_HOME
 Environment=PM2_HOME=$PM2_HOME_DIR
 Environment=PATH=$SERVICE_PATH
 Environment=LANG=C.UTF-8
@@ -242,6 +314,7 @@ ExecStop=$PM2_BINARY kill
 Restart=on-failure
 RestartSec=5
 LimitNOFILE=infinity
+UMask=$SERVICE_UMASK
 $HARDENING
 
 [Install]
@@ -252,13 +325,14 @@ EOF
 cat >"$NODOCK_SERVICE_FILE" <<EOF
 [Unit]
 Description=NoDock native app deployment dashboard
-After=network-online.target nodock-pm2.service
+After=network-online.target nodock-pm2.service nodock-runner.service
 Wants=network-online.target nodock-pm2.service
 
 [Service]
 Type=simple
 User=$NODOCK_USER
 Group=$NODOCK_GROUP
+$NODOCK_GROUPS
 EnvironmentFile=$NODOCK_ENV_FILE
 WorkingDirectory=$NODOCK_HOME
 ExecStart=$VENV_DIR/bin/nodock
@@ -268,11 +342,51 @@ Restart=always
 RestartSec=3
 KillSignal=SIGINT
 TimeoutStopSec=30
+UMask=$SERVICE_UMASK
 $HARDENING
 
 [Install]
 WantedBy=multi-user.target
 EOF
+
+if [[ "$NODOCK_SEPARATE_APPS" == "1" ]]; then
+  # nodock-runner: runs, as the apps user, the commands NoDock starts for an app (pm2, install,
+  # build...). Standard library only, from a root-owned copy. NoDock reaches it through a socket
+  # of the apps group; if it is down, those commands fail instead of running as NoDock.
+  install -d -m 0755 -o root -g root /usr/local/lib/nodock
+  install -m 0644 -o root -g root "$ROOT/nodock/runner.py" /usr/local/lib/nodock/runner.py
+  cat >"$NODOCK_RUNNER_SERVICE_FILE" <<EOF
+[Unit]
+Description=NoDock command runner for the apps (user $APPS_USER)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$APPS_USER
+Group=$APPS_GROUP
+WorkingDirectory=$APPS_HOME
+Environment=HOME=$APPS_HOME
+Environment=PATH=$SERVICE_PATH
+Environment=LANG=C.UTF-8
+RuntimeDirectory=nodock-runner
+RuntimeDirectoryMode=0750
+ExecStart=/usr/bin/python3 -I /usr/local/lib/nodock/runner.py $RUNNER_SOCKET
+Restart=always
+RestartSec=2
+# A PM2 daemon started through the runner must survive a restart of the runner.
+KillMode=process
+LimitNOFILE=infinity
+UMask=$SERVICE_UMASK
+$HARDENING
+
+[Install]
+WantedBy=multi-user.target
+EOF
+elif [[ -f "$NODOCK_RUNNER_SERVICE_FILE" ]]; then
+  systemctl disable --now nodock-runner.service >/dev/null 2>&1 || true
+  rm -f "$NODOCK_RUNNER_SERVICE_FILE"
+fi
 
 cat >"$NODOCK_LOGROTATE_FILE" <<EOF
 $LOG_DIR/nodock.out.log $LOG_DIR/nodock.err.log {
@@ -288,6 +402,9 @@ EOF
 
 systemctl daemon-reload
 systemctl enable nodock-pm2.service nodock.service >/dev/null
+if [[ "$NODOCK_SEPARATE_APPS" == "1" ]]; then
+  systemctl enable nodock-runner.service >/dev/null
+fi
 
 caddy_minor() {
   caddy version 2>/dev/null | sed -n 's/^v2\.\([0-9]*\)\..*/\1/p' | head -n 1
@@ -438,12 +555,20 @@ if [[ "$NODOCK_FIREWALL" == "1" ]]; then
 fi
 
 if [[ "$NODOCK_START_SERVICE" == "1" ]]; then
-  if ! systemctl is-active --quiet nodock-pm2.service; then
-    # A PM2 daemon started by an older NoDock runs inside the NoDock service and holds its
-    # environment: replace it once. NoDock then restarts the apps that should run.
+  if [[ "$NODOCK_SEPARATE_APPS" == "1" ]]; then
+    systemctl restart nodock-runner.service
+  fi
+  if [[ "$OLD_PM2_USER" != "$APPS_USER" || "$OLD_PM2_HOME" != "$PM2_HOME_DIR" ]] \
+    || ! systemctl is-active --quiet nodock-pm2.service; then
+    # New PM2 daemon (first install, apps moved to their own user, or a daemon started by an older
+    # NoDock inside its own service): stop the previous one. NoDock then restarts, as the right
+    # user, the apps that should run (their desired state), so they stop for a few seconds.
     systemctl stop nodock.service || true
-    runuser -u "$NODOCK_USER" -- env -i HOME="$NODOCK_HOME" PM2_HOME="$PM2_HOME_DIR" PATH="$SERVICE_PATH" \
-      "$PM2_BINARY" kill >/dev/null 2>&1 || true
+    systemctl stop nodock-pm2.service || true
+    if id "$OLD_PM2_USER" >/dev/null 2>&1; then
+      runuser -u "$OLD_PM2_USER" -- env -i HOME="$NODOCK_HOME" PM2_HOME="$OLD_PM2_HOME" PATH="$SERVICE_PATH" \
+        "$PM2_BINARY" kill >/dev/null 2>&1 || true
+    fi
     systemctl start nodock-pm2.service
   fi
   systemctl restart nodock.service
@@ -451,7 +576,12 @@ fi
 
 echo
 echo "NoDock installed."
-echo "  services: systemctl status nodock nodock-pm2"
+if [[ "$NODOCK_SEPARATE_APPS" == "1" ]]; then
+  echo "  services: systemctl status nodock nodock-pm2 nodock-runner"
+  echo "  apps run as: $APPS_USER (no access to NoDock's data and secrets)"
+else
+  echo "  services: systemctl status nodock nodock-pm2"
+fi
 echo "  logs:     $LOG_DIR/nodock.err.log"
 echo "  config:   $NODOCK_ENV_FILE"
 echo "  data:     $NODOCK_HOME"

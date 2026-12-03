@@ -17,7 +17,7 @@ from nodock.services.app_processes import collect_resume_candidates, resume_desi
 from nodock.services.config_state import adopt_legacy_deployments, reconcile_app_configs
 from nodock.services.deploy import DeployService
 from nodock.services.deploy_plan import DeployPlanService
-from nodock.services.jobs import JobRunner
+from nodock.services.jobs import JobRunner, configure_runner
 from nodock.services.ports import PortAllocator
 from nodock.services import github_app
 from nodock.services.publishing import safe_sync_proxy_spec
@@ -95,6 +95,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = instance_settings
     github_app.configure(instance_settings)  # Git commands read private repositories through it
+    # Commands that execute app code run as the apps user through nodock-runner (when isolated).
+    configure_runner(instance_settings.runner_socket)
     package_root = Path(__file__).resolve().parents[1]
     app.state.templates = _templates(package_root / "templates")
     routes = WebRoutes(app)

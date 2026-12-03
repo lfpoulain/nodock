@@ -66,7 +66,7 @@ from nodock.services.nodock_config import (
     find_nodock_config,
     parse_nodock_config_text,
 )
-from nodock.services.paths import app_root
+from nodock.services.paths import app_root, deploy_plans_dir
 from nodock.services.ports import PortError, parse_requested_port
 from nodock.services.tool_config import (
     parse_tool_packages_text,
@@ -768,7 +768,9 @@ class ConfigRoutes(WebContext):
             {key: value for key, value in deployed["env"].items() if not is_reserved_env_key(key)} if deployed else {}
         )
         present = {row["key"] for row in rows}
-        suggestions = await run_file_operation(app_env_suggestions, root, {key: "" for key in present})
+        suggestions = await run_file_operation(
+            app_env_suggestions, root, {key: "" for key in present}, deploy_plans_dir(self.settings, root.name)
+        )
         suggestions = dict(sorted(suggestions.items()))
         added: list[str] = []
         if add:
@@ -1031,7 +1033,9 @@ class ConfigRoutes(WebContext):
         rows += [{"key": key, "value": "", "state": "removed"} for key in deployed_env if key not in prepared_env]
         rows.sort(key=lambda row: (row["state"] in {"", "unchanged"}, row["key"]))
         counts = {name: len([row for row in rows if row["state"] == name]) for name in ("added", "changed", "removed")}
-        suggestions = await run_file_operation(app_env_suggestions, root, prepared_env)
+        suggestions = await run_file_operation(
+            app_env_suggestions, root, prepared_env, deploy_plans_dir(self.settings, root.name)
+        )
         return {
             "rows": rows,
             "counts": counts,

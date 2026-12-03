@@ -101,7 +101,7 @@ async def run_lifecycle_command(
     if command:
         append_log(log_path, f"Execution {label}: {command}\n")
         # A login shell can overwrite the injected venv/aqua PATH via /etc/profile.
-        await run_command(args=["bash", "-c", command], cwd=cwd, env=env, log_path=log_path)
+        await run_command(args=["bash", "-c", command], cwd=cwd, env=env, log_path=log_path, as_app=True)
 
 
 async def prepare_runtime_env(

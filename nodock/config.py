@@ -32,6 +32,10 @@ class Settings:
     proxy_status_path: Path = Path("/var/lib/nodock-proxy/status.json")
     proxy_log_dir: Path = Path("/var/log/caddy/nodock")
     caddy_binary: str = "caddy"
+    # Isolation of the apps (installer NODOCK_SEPARATE_APPS): their Unix group, and the socket of
+    # nodock-runner that runs their commands as the apps user. Empty: apps run as NoDock.
+    apps_group: str = ""
+    runner_socket: str = ""
 
     @property
     def apps_dir(self) -> Path:
@@ -88,6 +92,8 @@ def get_settings() -> Settings:
         proxy_status_path=Path(os.getenv("NODOCK_PROXY_STATUS", "/var/lib/nodock-proxy/status.json")),
         proxy_log_dir=Path(os.getenv("NODOCK_PROXY_LOG_DIR", "/var/log/caddy/nodock")),
         caddy_binary=os.getenv("NODOCK_CADDY", "caddy"),
+        apps_group=os.getenv("NODOCK_APPS_GROUP", "").strip(),
+        runner_socket=os.getenv("NODOCK_RUNNER_SOCKET", "").strip(),
     )
 
 

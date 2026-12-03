@@ -49,7 +49,7 @@ from nodock.services.lifecycle import (
 )
 from nodock.services.node_environment import ensure_node_environment
 from nodock.services.node_runtimes import get_node_binary, install_node_version, scan_node_versions, set_default_node_version
-from nodock.services.paths import app_root, ensure_inside
+from nodock.services.paths import app_root, deploy_plans_dir, ensure_inside, remove_tree, share_with_apps
 from nodock.services.persistence import (
     clear_app_data_dir,
     ensure_app_data_dir,
@@ -423,7 +423,9 @@ class DeployService:
             append_log(log_path, "Copie de securite du venv avant installation.\n")
             transaction.venv_backup = await run_file_operation(_link_copy, root / "venv", root / f"{BACKUP_PREFIX}{plan.token}-venv")
         append_log(log_path, f"Activation du commit valide: {plan.commit_hash}\n")
-        transaction.checkout_backup = await run_file_operation(_replace_checkout, plan.checkout, current, root, plan.token)
+        transaction.checkout_backup = await run_file_operation(
+            _replace_checkout, plan.checkout, current, root, plan.token, deploy_plans_dir(self.settings, root.name)
+        )
         transaction.swapped = True
         if reset_data:
             # Emptied only once the new code is in place: an earlier failure leaves data/ untouched.
@@ -431,6 +433,8 @@ class DeployService:
             transaction.detached_paths = persistent_paths
             await run_file_operation(clear_app_data_dir, root, log_path)
         await run_file_operation(prepare_persistent_paths, root, current, persistent_paths, log_path, overwrite_data_from_current=reset_data)
+        # The new code came from NoDock's private folder: the app (apps user) installs and builds in it.
+        await run_file_operation(share_with_apps, self.settings, root)
 
     async def _install_and_start(
         self, app_id: int, app_name: str, log_path: Path, config: AppConfig, env: dict[str, str],
@@ -716,9 +720,9 @@ def _as_utc(value: datetime | None) -> datetime | None:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
-def _replace_checkout(checkout: Path, current: Path, root: Path, token: str) -> Path | None:
+def _replace_checkout(checkout: Path, current: Path, root: Path, token: str, plans: Path) -> Path | None:
     """Move the plan checkout to current/; return where the previous current/ was kept."""
-    ensure_inside(checkout, root / ".nodock" / "deploy-plans")
+    ensure_inside(checkout, plans)
     ensure_inside(current, root)
     backup = root / f"{BACKUP_PREFIX}{token}"
     had_previous = current.exists() or current.is_symlink()
@@ -837,4 +841,4 @@ def _remove_path(path: Path, root: Path) -> None:
     if path.is_symlink() or path.is_file():
         path.unlink(missing_ok=True)
     elif path.exists():
-        shutil.rmtree(path)
+        remove_tree(path)

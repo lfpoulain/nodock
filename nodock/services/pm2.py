@@ -117,7 +117,9 @@ def pm2_command_env() -> dict[str, str]:
 
 
 async def _pm2(settings: Settings, *args: str, log_path: Path) -> None:
-    await run_command(args=[settings.pm2_binary, *args, *PM2_QUIET_FLAGS], log_path=log_path, env=pm2_command_env())
+    await run_command(
+        args=[settings.pm2_binary, *args, *PM2_QUIET_FLAGS], log_path=log_path, env=pm2_command_env(), as_app=True,
+    )
 
 
 async def save_process_list(settings: Settings, log_path: Path) -> None:
@@ -376,7 +378,7 @@ async def read_process_log_paths(settings: Settings, process_name: str, timeout:
 async def _read_jlist(settings: Settings, timeout: float) -> str:
     try:
         code, stdout, stderr = await capture_command(
-            [settings.pm2_binary, "jlist"], env=pm2_command_env(), timeout=timeout,
+            [settings.pm2_binary, "jlist"], env=pm2_command_env(), timeout=timeout, as_app=True,
         )
     except OSError as exc:
         raise PM2Error(f"PM2 introuvable ou inexecutable: {settings.pm2_binary}") from exc

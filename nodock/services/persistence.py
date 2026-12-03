@@ -147,7 +147,7 @@ def restore_persistent_path_to_current(root: Path, current: Path, rel_path: str)
     if data_path.exists():
         staging = current_path.with_name(f".{current_path.name}.nodock-copy-{secrets.token_hex(4)}")
         try:
-            _copy_tree_or_file(data_path, staging)
+            _copy_tree_or_file(data_path, staging, root)
         except BaseException:
             remove_inside(staging, current)
             raise
@@ -166,7 +166,7 @@ def _copy_into_data(source: Path, data_path: Path, data_dir: Path) -> None:
     try:
         if merge:
             shutil.copytree(data_path, staging, symlinks=True)
-        _copy_tree_or_file(source, staging)
+        _copy_tree_or_file(source, staging, data_dir.parent)
         if data_path.exists() or data_path.is_symlink():
             data_path.rename(previous)
         staging.rename(data_path)
@@ -178,21 +178,25 @@ def _copy_into_data(source: Path, data_path: Path, data_dir: Path) -> None:
     remove_inside(previous, data_dir)
 
 
-def _copy_tree_or_file(source: Path, destination: Path) -> None:
+def _copy_tree_or_file(source: Path, destination: Path, root: Path) -> None:
+    """Copy, following links, but only to files of the app folder: a link the app planted toward
+    NoDock's own files (session key...) must not end up copied where the app can read it."""
+
+    def copy_file(src: str, dst: str) -> str:
+        ensure_inside(Path(src), root)
+        # Never write through a link that the merged data copy contains.
+        if os.path.islink(dst):
+            os.unlink(dst)
+        return shutil.copy2(src, dst)
+
     if source.is_dir():
+        ensure_inside(source, root)
         shutil.copytree(
             source, destination, symlinks=False, ignore_dangling_symlinks=True, dirs_exist_ok=True,
-            copy_function=_copy_file_over,
+            copy_function=copy_file,
         )
     else:
-        shutil.copy2(source, destination)
-
-
-def _copy_file_over(source: str, destination: str) -> str:
-    # Never write through a link that the merged data copy contains.
-    if os.path.islink(destination):
-        os.unlink(destination)
-    return shutil.copy2(source, destination)
+        copy_file(str(source), str(destination))
 
 
 def _has_links_into(source: Path, data_path: Path) -> bool:

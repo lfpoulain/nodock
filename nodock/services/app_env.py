@@ -5,7 +5,7 @@ from pathlib import Path
 from nodock.services.file_io import atomic_write_text
 from nodock.services.app_config import AppConfig
 from nodock.services.env_vars import parse_env_text, render_env_text
-from nodock.services.paths import ensure_inside
+from nodock.services.paths import ensure_inside, read_app_text
 from nodock.services.persistence import normalize_env_file
 
 
@@ -40,7 +40,7 @@ def read_local_env_text(root: Path, config: AppConfig) -> str:
     path = local_env_path(root, config)
     if not path.exists():
         return ""
-    return path.read_text(encoding="utf-8")
+    return read_app_text(path, root)
 
 
 def read_local_env_values(root: Path, config: AppConfig, *, errors: list[str] | None = None) -> dict[str, str]:

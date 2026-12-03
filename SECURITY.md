@@ -12,8 +12,9 @@ Only the latest release receives security fixes.
 
 NoDock deploys and runs code on its host. Keep these assumptions in mind:
 
-- **Trusted code only.** Apps run as the NoDock user, without container isolation. Anyone
-  who can deploy an app can run commands on the server.
+- **Trusted code only.** Apps run as their own user (`nodock-apps`), not as NoDock, but
+  without container isolation: they share the kernel, the network and each other's files.
+  Anyone who can deploy an app can run commands on the server as that user.
 - **Dashboard access is server access.** Protect the admin account like an SSH account.
 - **Never plain HTTP on the Internet.** On a LAN the default install listens on port 8080.
   On a VPS, use a VPN (Tailscale, WireGuard) or the installer's VPS mode
@@ -43,8 +44,17 @@ NoDock deploys and runs code on its host. Keep these assumptions in mind:
   of the repositories the user chose. Installation tokens last one hour and reach Git through
   environment variables scoped to that repository's URL, never a URL, a command line or a log
   (GitHub tokens are also redacted from logs). The app's private key stays in
-  `NODOCK_HOME/data/github/` (mode 600); apps run as the same user and could read it, which
-  gives them read access to those repositories only.
+  `NODOCK_HOME/data/github/` (mode 600), out of reach of the apps when they are isolated.
+- **Apps isolated from NoDock** (default, `NODOCK_SEPARATE_APPS=1`): the apps, the PM2 daemon
+  and every command that executes app code (install, build, migrations, `pip freeze`, aqua,
+  tool tests) run as the `nodock-apps` user, through the `nodock-runner` service. It cannot
+  read NoDock's database, session key, 2FA secret, GitHub key, shared variables or
+  `nodock.env`, so a compromised app cannot take over NoDock. If the runner is down, those
+  commands fail instead of running as NoDock. NoDock never runs Git or an app binary in a
+  folder the apps can write to (deploy checkouts live in its private `data/`), reads app files
+  without following links out of the app folder, and removes app trees through the runner
+  when an app made them read-only. Apps still share one user: they can read each other's
+  files (one user per app is the next step).
 - **systemd sandbox**: both services run unprivileged with `NoNewPrivileges`,
   `ProtectSystem=full`, `PrivateTmp` and no capabilities (`NODOCK_HARDEN=0` turns it off).
 - **Isolated environment**: apps and their commands never receive NoDock's own environment

@@ -7,6 +7,7 @@ from typing import Any
 import yaml
 
 from nodock.services.file_io import atomic_write_text
+from nodock.services.paths import read_app_text
 from nodock.models import App
 from nodock.services.nodock_config import NodockConfig, NodockConfigError, parse_config_document
 from nodock.services.instance_config import normalize_subdomain
@@ -76,7 +77,7 @@ def read_app_config(root: Path, app: App | None = None) -> AppConfig:
     path = app_config_path(root)
     if path.exists():
         try:
-            return parse_app_config_text(path, path.read_text(encoding="utf-8"))
+            return parse_app_config_text(path, read_app_text(path, root))
         except (ValueError, OSError, UnicodeDecodeError) as exc:
             raise AppConfigError(path, str(exc)) from exc
     if app is None:
@@ -130,7 +131,7 @@ def write_app_config(config: AppConfig) -> None:
             source = local_env_path(config.path.parent, previous)
             target = local_env_path(config.path.parent, config)
             if source.exists() and not target.exists():
-                atomic_write_text(target, source.read_text(encoding="utf-8"))
+                atomic_write_text(target, read_app_text(source, config.path.parent))
     atomic_write_text(config.path, app_config_to_yaml(config))
 
 

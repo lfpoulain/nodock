@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import json
 import os
 import re
 import secrets
@@ -24,6 +26,44 @@ LOCK_TIMEOUT_SECONDS = 600
 SAFE_HOST_ENV_KEYS = frozenset({"HOME", "LANG", "LANGUAGE", "LOGNAME", "PATH", "SHELL", "TMPDIR", "TZ", "USER"})
 OUTPUT_DRAIN_SECONDS = 2.0
 FINISHED_JOB_STATUSES = ("success", "failed", "cancelled")
+RUNNER_UNAVAILABLE = (
+    "Le service nodock-runner ne repond pas : rien n'a ete lance "
+    "(sudo systemctl status nodock-runner)."
+)
+
+# Socket of nodock-runner (see nodock/runner.py): commands that execute app code run there, as the
+# apps user. None (development, tests, NODOCK_SEPARATE_APPS=0): they run as NoDock itself.
+_runner_socket: str | None = None
+
+
+def configure_runner(socket_path: str | None) -> None:
+    global _runner_socket
+    _runner_socket = socket_path or None
+
+
+def runner_enabled() -> bool:
+    return _runner_socket is not None
+
+
+def remove_as_app(path: Path, timeout: float = 300) -> bool:
+    """`rm -rf path` as the apps user (blocking, for file operations running in a thread).
+
+    For a tree the app made read-only to its group. False without the isolation or on failure.
+    """
+    if not _runner_socket:
+        return False
+    import socket
+
+    request = {"args": ["rm", "-rf", "--", str(path)], "cwd": None, "env": {"PATH": "/usr/bin:/bin"}, "mode": "capture"}
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(timeout)
+            client.connect(_runner_socket)
+            client.sendall(json.dumps(request).encode() + b"\n")
+            answer = client.makefile("rb").readline()
+        return json.loads(answer).get("exit") == 0 and not path.exists()
+    except (OSError, ValueError):
+        return False
 
 
 class AppBusyError(RuntimeError):
@@ -298,9 +338,14 @@ async def run_command(
     env: dict[str, str] | None = None,
     timeout: float = 1800,
     capture: bool = False,
+    as_app: bool = False,
 ) -> str:
+    """Run a command, its output appended to `log_path`. `as_app`: it executes app code (install, build,
+    pm2...), so it runs as the apps user through nodock-runner when the isolation is on."""
     redacted_command = " ".join(redact_text(arg) for arg in args)
     append_log(log_path, f"$ {redacted_command}\n")
+    if as_app and _runner_socket:
+        return await _run_with_runner(args, log_path, cwd, env, timeout, capture, redacted_command)
     try:
         process = await asyncio.create_subprocess_exec(
             *args,
@@ -314,32 +359,12 @@ async def run_command(
         )
     except OSError as exc:
         raise RuntimeError(f"Commande introuvable ou inexecutable: {redacted_command}") from exc
-    captured: list[bytes] = []
+    lines = _LogLines(log_path, capture)
 
     async def consume() -> None:
         assert process.stdout is not None
-        buffer = b""
-        dropping_line = False
-        captured_size = 0
         while chunk := await process.stdout.read(8192):
-            if capture:
-                captured_size += len(chunk)
-                if captured_size > 1_000_000:
-                    raise RuntimeError("Sortie de commande trop volumineuse pour la capture.")
-                captured.append(chunk)
-            buffer += chunk
-            while b"\n" in buffer:
-                line, buffer = buffer.split(b"\n", 1)
-                if not dropping_line:
-                    append_log(log_path, line.decode("utf-8", errors="replace") + "\n")
-                dropping_line = False
-            if len(buffer) > 1_000_000:
-                if not dropping_line:
-                    append_log(log_path, "[ligne de log superieure a 1 Mo ignoree]\n")
-                dropping_line = True
-                buffer = b""
-        if buffer and not dropping_line:
-            append_log(log_path, buffer.decode("utf-8", errors="replace"))
+            lines.feed(chunk)
 
     async def supervise() -> int:
         # A daemon started by the command (PM2 God daemon, a backgrounded server...) can keep
@@ -374,20 +399,110 @@ async def run_command(
     except BaseException:
         await _kill_process_group(process)
         raise
+    output = lines.finish()
     if return_code != 0:
         raise RuntimeError(f"Commande terminee avec le code {return_code}: {redacted_command}")
-    return b"".join(captured).decode("utf-8", errors="replace")
+    return output
+
+
+class _LogLines:
+    """Command output appended line by line to a job log, optionally kept for the caller."""
+
+    def __init__(self, log_path: Path, capture: bool) -> None:
+        self.log_path = log_path
+        self.capture = capture
+        self.captured: list[bytes] = []
+        self.captured_size = 0
+        self.buffer = b""
+        self.dropping_line = False
+
+    def feed(self, chunk: bytes) -> None:
+        if self.capture:
+            self.captured_size += len(chunk)
+            if self.captured_size > 1_000_000:
+                raise RuntimeError("Sortie de commande trop volumineuse pour la capture.")
+            self.captured.append(chunk)
+        self.buffer += chunk
+        while b"\n" in self.buffer:
+            line, self.buffer = self.buffer.split(b"\n", 1)
+            if not self.dropping_line:
+                append_log(self.log_path, line.decode("utf-8", errors="replace") + "\n")
+            self.dropping_line = False
+        if len(self.buffer) > 1_000_000:
+            if not self.dropping_line:
+                append_log(self.log_path, "[ligne de log superieure a 1 Mo ignoree]\n")
+            self.dropping_line = True
+            self.buffer = b""
+
+    def finish(self) -> str:
+        if self.buffer and not self.dropping_line:
+            append_log(self.log_path, self.buffer.decode("utf-8", errors="replace"))
+        return b"".join(self.captured).decode("utf-8", errors="replace")
+
+
+async def _runner_request(request: dict) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    """Open a connection to nodock-runner and send the request. Fails closed: never runs locally."""
+    try:
+        reader, writer = await asyncio.wait_for(asyncio.open_unix_connection(_runner_socket, limit=2**24), timeout=10)
+    except (OSError, TimeoutError) as exc:
+        raise RuntimeError(RUNNER_UNAVAILABLE) from exc
+    writer.write(json.dumps(request).encode() + b"\n")
+    await writer.drain()
+    return reader, writer
+
+
+async def _close(writer: asyncio.StreamWriter) -> None:
+    # Closing the connection is what tells nodock-runner to stop the command.
+    writer.close()
+    try:
+        await writer.wait_closed()
+    except (ConnectionError, OSError):
+        pass
+
+
+async def _run_with_runner(
+    args: list[str], log_path: Path, cwd: Path | None, env: dict[str, str] | None, timeout: float,
+    capture: bool, redacted_command: str,
+) -> str:
+    reader, writer = await _runner_request(
+        {"args": args, "cwd": str(cwd) if cwd else None, "env": env, "mode": "stream"}
+    )
+    lines = _LogLines(log_path, capture)
+
+    async def follow() -> int:
+        while line := await reader.readline():
+            message = json.loads(line)
+            if "out" in message:
+                lines.feed(base64.b64decode(message["out"]))
+            elif "exit" in message:
+                return int(message["exit"])
+            elif "error" in message:
+                raise RuntimeError(f"Commande introuvable ou inexecutable: {redacted_command} ({message['error']})")
+        raise RuntimeError(RUNNER_UNAVAILABLE)
+
+    try:
+        return_code = await asyncio.wait_for(follow(), timeout=timeout)
+    except TimeoutError:
+        raise RuntimeError(f"Commande expiree apres {timeout:g}s: {redacted_command}") from None
+    finally:
+        await _close(writer)
+    output = lines.finish()
+    if return_code != 0:
+        raise RuntimeError(f"Commande terminee avec le code {return_code}: {redacted_command}")
+    return output
 
 
 async def capture_command(
-    args: list[str], *, env: dict[str, str] | None = None, timeout: float = 15.0,
+    args: list[str], *, env: dict[str, str] | None = None, timeout: float = 15.0, as_app: bool = False,
 ) -> tuple[int, str, str]:
     """Run a short command and return (exit code, stdout, stderr).
 
     Output goes to temporary files, not pipes: a daemon started by the command (`pm2 jlist`
     spawning the PM2 daemon after a reboot) can keep a pipe open forever, never a file read.
-    Raises OSError when the command cannot start and TimeoutError after `timeout`.
+    Raises OSError when the command cannot start and TimeoutError after `timeout`. `as_app`: see run_command.
     """
+    if as_app and _runner_socket:
+        return await _capture_with_runner(args, env, timeout)
     with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
         process = await asyncio.create_subprocess_exec(
             *args, stdout=stdout, stderr=stderr, stdin=asyncio.subprocess.DEVNULL, env=env, start_new_session=True,
@@ -400,6 +515,27 @@ async def capture_command(
         stdout.seek(0)
         stderr.seek(0)
         return code, stdout.read().decode("utf-8", errors="replace"), stderr.read().decode("utf-8", errors="replace")
+
+
+async def _capture_with_runner(args: list[str], env: dict[str, str] | None, timeout: float) -> tuple[int, str, str]:
+    try:
+        reader, writer = await _runner_request({"args": args, "cwd": None, "env": env, "mode": "capture"})
+    except RuntimeError as exc:
+        raise OSError(str(exc)) from exc
+    try:
+        line = await asyncio.wait_for(reader.readline(), timeout=timeout)
+    finally:
+        await _close(writer)
+    if not line:
+        raise OSError(RUNNER_UNAVAILABLE)
+    message = json.loads(line)
+    if "error" in message:
+        raise OSError(str(message["error"]))
+
+    def text(key: str) -> str:
+        return base64.b64decode(message.get(key) or "").decode("utf-8", errors="replace")
+
+    return int(message["exit"]), text("stdout"), text("stderr")
 
 
 async def _wait_exit(process: asyncio.subprocess.Process) -> int:

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import subprocess
 import tempfile
 import unittest
 from dataclasses import replace
@@ -143,17 +142,14 @@ class AppStateTests(unittest.TestCase):
         self.assertIsNone(load_deployed_state(self.root))
         self.assertIsNone(deployed_info(self.root))
 
-    def test_commit_details_fall_back_to_the_deployed_checkout(self):
-        current = self.root / "current"
-        for args in (["init", "-q", "-b", "main"], ["config", "user.name", "Grace"], ["config", "user.email", "g@x.invalid"]):
-            subprocess.run(["git", "-C", str(current), *args], check=True, capture_output=True)
-        (current / "main.js").write_text("v1")
-        subprocess.run(["git", "-C", str(current), "add", "."], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(current), "commit", "-qm", "Initial import"], check=True, capture_output=True)
-        sha = subprocess.check_output(["git", "-C", str(current), "rev-parse", "HEAD"], text=True).strip()
-        record_deployed_state(self.root, self.resolved, {}, commit_hash=sha)
-        info = deployed_info(self.root)
-        self.assertEqual((info.commit_subject, info.commit_author), ("Initial import", "Grace"))
+    def test_git_never_runs_in_the_deployed_folder(self):
+        """current/ is writable by the apps: a repository config planted there would run as NoDock."""
+        (self.root / "current" / ".git").mkdir()
+        record_deployed_state(self.root, self.resolved, {}, commit_hash="e" * 40)
+        with patch("subprocess.run", side_effect=AssertionError("git must not run in current/")):
+            info = deployed_info(self.root)
+        self.assertEqual(info.commit_hash, "e" * 40)
+        self.assertIsNone(info.commit_subject)  # deploys older than the stored details show no subject
 
     def test_deployed_info_is_cached_until_the_state_file_changes(self):
         self.record()
@@ -194,16 +190,6 @@ class AppStateTests(unittest.TestCase):
             pending_changes(self.root, self.prepared, env, deployed=other)
             self.assertEqual(compare.call_count, 5)
 
-    def test_failed_git_fallback_is_retried(self):
-        (self.root / "current" / ".git").mkdir()
-        record_deployed_state(self.root, self.resolved, {}, commit_hash="e" * 40)
-        with patch.object(app_state, "RACY_SECONDS", -60), patch(
-            "nodock.services.app_state.subprocess.run", side_effect=subprocess.TimeoutExpired("git", 5)
-        ) as run:
-            deployed_info(self.root)
-            deployed_info(self.root)
-        self.assertEqual(run.call_count, 2)
-
     def test_env_example_suggestions_only_list_missing_keys(self):
         (self.root / "current/.env.example").write_text("DEBUG=true\nAPI_KEY=changeme\nPORT=9999\n")
         self.assertEqual(env_example_suggestions(self.root / "current", {"DEBUG": "false"}), {"API_KEY": "changeme"})
@@ -213,10 +199,11 @@ class AppStateTests(unittest.TestCase):
         from nodock.services.app_state import app_env_suggestions
 
         (self.root / "current/.env.example").write_text("MODE=old\n")
-        target = self.root / ".nodock/deploy-plans/" / ("a" * 32) / "source"
+        plans = self.root / "private-plans"
+        target = plans / ("a" * 32) / "source"
         target.mkdir(parents=True)
         (target / ".env.example").write_text("MODE=new\nTIMEZONE=Europe/Paris\n")
-        self.assertEqual(app_env_suggestions(self.root, {}), {"MODE": "new", "TIMEZONE": "Europe/Paris"})
+        self.assertEqual(app_env_suggestions(self.root, {}, plans), {"MODE": "new", "TIMEZONE": "Europe/Paris"})
 
 
 if __name__ == "__main__":

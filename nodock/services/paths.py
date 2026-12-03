@@ -53,6 +53,71 @@ def remove_inside(path: Path, parent: Path) -> None:
         return
     ensure_inside(path, parent)
     if path.is_dir():
-        shutil.rmtree(path)
+        remove_tree(path)
     elif path.exists():
         path.unlink()
+
+
+def remove_tree(path: Path) -> None:
+    """shutil.rmtree, and for a folder of an app that it made read-only for its group (an explicit
+    chmod 755 by a build tool), the same removal done as the apps user through nodock-runner."""
+    try:
+        shutil.rmtree(path)
+    except PermissionError:
+        from nodock.services.jobs import remove_as_app
+
+        if not remove_as_app(path):
+            raise
+
+
+def deploy_plans_dir(settings: Settings, app_name: str) -> Path:
+    """Prepared deploys of an app. Private to NoDock: Git runs in these checkouts, and a repository
+    config an app could write there (core.fsmonitor, hooks...) would run code as NoDock."""
+    return settings.data_dir / "deploy-plans" / validate_slug(app_name)
+
+
+def read_app_text(path: Path, root: Path) -> str:
+    """Read a file of an app folder, refusing a link that leads outside it (to NoDock's secrets)."""
+    ensure_inside(path, root)
+    return path.read_text(encoding="utf-8")
+
+
+def share_with_apps(settings: Settings, path: Path) -> None:
+    """Give files NoDock put in an app folder to the apps group, writable: the app (user nodock-apps)
+    installs, builds and writes its data there. No-op without the isolation (NODOCK_APPS_GROUP)."""
+    if not settings.apps_group or not path.exists():
+        return
+    import grp
+    import os
+    import stat
+
+    gid = grp.getgrnam(settings.apps_group).gr_gid
+    me = os.getuid()
+
+    def fix(target: str, is_dir: bool) -> None:
+        try:
+            info = os.lstat(target)
+        except OSError:
+            return
+        if stat.S_ISLNK(info.st_mode) or info.st_uid != me:
+            return  # links are never followed; the app's own files are already its own
+        mode = stat.S_IMODE(info.st_mode) | stat.S_IRGRP | stat.S_IWGRP
+        if is_dir:
+            mode |= stat.S_IXGRP | stat.S_ISGID
+        elif info.st_mode & stat.S_IXUSR:
+            mode |= stat.S_IXGRP
+        try:
+            if info.st_gid != gid:
+                os.chown(target, -1, gid, follow_symlinks=False)
+            if mode != stat.S_IMODE(info.st_mode):
+                os.chmod(target, mode)
+        except OSError:
+            pass
+
+    fix(str(path), path.is_dir() and not path.is_symlink())
+    if path.is_dir() and not path.is_symlink():
+        for directory, dirnames, filenames in os.walk(path):
+            for name in dirnames:
+                fix(os.path.join(directory, name), True)
+            for name in filenames:
+                fix(os.path.join(directory, name), False)

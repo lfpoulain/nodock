@@ -13,7 +13,7 @@ from nodock.config import Settings
 from nodock.services.downloads import checksum_for, download_file, read_url
 from nodock.services.file_io import run_file_operation
 from nodock.services.jobs import append_log, run_command
-from nodock.services.paths import ensure_inside
+from nodock.services.paths import ensure_inside, remove_tree
 from nodock.services.tool_config import (
     ToolPackage,
     tool_packages_to_aqua_packages,
@@ -46,6 +46,7 @@ async def ensure_app_tools(
         cwd=root,
         env=runtime_env,
         log_path=log_path,
+        as_app=True,
     )
     return runtime_env
 
@@ -148,7 +149,7 @@ def _prepare_app_aqua_dir(root: Path) -> None:
         if child.name == "root":
             continue
         if child.is_dir():
-            shutil.rmtree(child)
+            remove_tree(child)
         else:
             child.unlink(missing_ok=True)
 
@@ -157,7 +158,7 @@ def _remove_app_aqua_files(root: Path) -> None:
     aqua_dir = root / "aqua"
     ensure_inside(aqua_dir, root)
     if aqua_dir.exists():
-        shutil.rmtree(aqua_dir)
+        remove_tree(aqua_dir)
 
 
 def _aqua_release_asset() -> str:

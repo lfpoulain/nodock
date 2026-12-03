@@ -425,7 +425,7 @@ class CreationFlowTests(unittest.TestCase):
             self.assertEqual(response.headers["location"], "/jobs/42", response.text)
             enqueue.assert_awaited_once()
             self.assertEqual(enqueue.await_args.kwargs["title"], "Deploy de sample")
-        checkout = root / ".nodock/deploy-plans" / token / "source"
+        checkout = self.app.state.deploy_plans.plans_dir("sample") / token / "source"
         self.assertEqual((checkout / "server.js").read_text().splitlines()[0], "// Fix the app")
 
     def test_recap_confirmation_is_refused_when_the_prepared_files_changed(self):

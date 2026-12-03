@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -8,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from nodock.config import Settings
 from nodock.models import App
 from nodock.services.jobs import append_log
-from nodock.services.paths import app_root, ensure_inside
+from nodock.services.paths import app_root, deploy_plans_dir, ensure_inside, remove_inside, remove_tree
 from nodock.services.pm2 import delete_process
 
 
@@ -64,6 +63,7 @@ async def _remove_app(
         remove_app_root(root, settings.apps_dir)
     else:
         append_log(log_path, f"Dossier app deja absent: {root}\n")
+    remove_inside(deploy_plans_dir(settings, app_name), settings.data_dir)
 
     async with session_factory() as db:
         app = await db.get(App, app_id)
@@ -82,4 +82,4 @@ def remove_app_root(root: Path, apps_dir: Path) -> None:
     if root.is_symlink():
         root.unlink()
         return
-    shutil.rmtree(root)
+    remove_tree(root)

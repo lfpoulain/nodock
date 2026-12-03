@@ -31,12 +31,12 @@ from nodock.services.lifecycle import (
     default_install_command, prepare_release_env, run_lifecycle_command, select_runtime, start_release_processes,
 )
 from nodock.services.node_runtimes import _read_node_version
-from nodock.services.paths import app_root, ensure_inside, remove_inside
+from nodock.services.paths import app_root, ensure_inside, remove_inside, share_with_apps
 from nodock.services.persistence import merge_persistent_paths, prepare_persistent_paths, repair_persistent_paths
 from nodock.services.pm2 import pm2_process_name, read_process_status, start_or_reload_ecosystem, stop_app_processes
 from nodock.services.ports import PortAllocator, PortError
 from nodock.services.python_venv import (
-    ensure_python_venv, python_venv_rebuild_reason, read_python_binary_version, venv_python_path,
+    ensure_python_venv, python_venv_rebuild_reason, read_python_binary_version, read_venv_version, venv_python_path,
 )
 from nodock.services.restore_backup import create_restore_backup, rollback_restore, save_prepared_config
 from nodock.services.runtime_usage import RuntimeCoordinator
@@ -292,6 +292,8 @@ async def _restore_snapshot_contents(
         await run_file_operation(remove_inside, staging, root)
         raise
     await run_file_operation(extract_snapshot_data, archive, root, manifest, log_path)
+    # Extracted by NoDock: the app (apps user) must be able to write its code and data again.
+    await run_file_operation(share_with_apps, settings, root)
 
     config, env_values = await _apply_snapshot_config(
         session_factory, port_allocator, app_id, root, manifest, restored, log_path
@@ -310,6 +312,7 @@ async def _restore_snapshot_contents(
     if runtime_type == "python":
         assert selected.python_binary is not None
         venv_path, freeze, venv_reused = await _restore_python_venv(archive, manifest, root, selected.python_binary, log_path)
+        await run_file_operation(share_with_apps, settings, venv_path)
 
     runtime_env = await prepare_release_env(
         settings, root, config, env_values, selected.version, venv_path, log_path
@@ -418,7 +421,7 @@ async def _install_python_freeze(
     try:
         await run_command(
             args=[str(venv_python_path(venv_path)), "-m", "pip", "install", "-r", str(freeze_path)],
-            cwd=current, env=env, log_path=log_path,
+            cwd=current, env=env, log_path=log_path, as_app=True,
         )
     finally:
         freeze_path.unlink(missing_ok=True)
@@ -568,10 +571,17 @@ def _legacy_snapshot_config(raw: dict[str, object], prepared: AppConfig) -> AppC
 
 
 async def _detect_runtime_version(root: Path, runtime_type: str | None) -> str | None:
+    """Version the app runs with. App files are never executed by NoDock: the venv version comes
+    from pyvenv.cfg, and node only when its link leads to a shared runtime (written by NoDock only)."""
     if runtime_type == "python":
-        return await read_python_binary_version(venv_python_path(root / "venv"))
+        return await run_file_operation(read_venv_version, root / "venv")
     if runtime_type == "node":
-        return await run_file_operation(_read_node_version, root / "node" / "bin" / "node")
+        node = root / "node" / "bin" / "node"
+        try:
+            ensure_inside(node, root.parent.parent / "runtimes")
+        except ValueError:
+            return None
+        return await run_file_operation(_read_node_version, node)
     return None
 
 
@@ -585,7 +595,7 @@ async def _freeze_python_requirements(root: Path, runtime_type: str | None, log_
     try:
         freeze = await run_command(
             args=[str(python_path), "-m", "pip", "freeze"], log_path=log_path, timeout=120, capture=True,
-            env=host_env(),
+            env=host_env(), as_app=True,
         )
     except Exception as exc:
         append_log(log_path, f"pip freeze impossible, ignore: {exc}\n")

@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from nodock.services.jobs import append_log, host_env, run_command
-from nodock.services.paths import ensure_inside, remove_inside
+from nodock.services.paths import ensure_inside, read_app_text, remove_inside
 from nodock.services.runtime_pool import version_output
 
 PYTHON_VERSION_RE = re.compile(r"Python\s+(\d+\.\d+\.\d+)")
@@ -39,7 +39,7 @@ async def ensure_python_venv(
     rebuild_reason = await python_venv_rebuild_reason(
         venv_path=venv_path,
         runtime_version=runtime_version,
-        version_reader=read_version,
+        version_reader=version_reader,
     )
     if rebuild_reason:
         append_log(log_path, f"{rebuild_reason}, reconstruction du venv.\n")
@@ -68,8 +68,9 @@ async def python_venv_rebuild_reason(
     if not python_path.exists():
         return "venv existant invalide: binaire Python introuvable"
 
-    read_version = version_reader or read_python_binary_version
-    venv_version = await read_version(python_path)
+    # The venv belongs to the app (writable by the apps user): its python is never run by NoDock,
+    # the version comes from pyvenv.cfg.
+    venv_version = await version_reader(python_path) if version_reader else read_venv_version(venv_path)
     if not venv_version:
         return "venv existant invalide: version Python illisible"
 
@@ -80,6 +81,21 @@ async def python_venv_rebuild_reason(
 
 def venv_python_path(venv_path: Path) -> Path:
     return venv_path / "bin" / "python"
+
+
+def read_venv_version(venv_path: Path) -> str | None:
+    """`major.minor.patch` written in pyvenv.cfg (`version` by venv, `version_info` by uv)."""
+    try:
+        text = read_app_text(venv_path / "pyvenv.cfg", venv_path)
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+    for line in text.splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() in {"version", "version_info"}:
+            match = PYTHON_VERSION_RE.search(f"Python {value.strip()}")
+            if match:
+                return match.group(1)
+    return None
 
 
 async def read_python_binary_version(binary: Path) -> str | None:
