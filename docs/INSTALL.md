@@ -234,6 +234,8 @@ Options de l'installateur en mode VPS :
 | `NODOCK_FIREWALL` | `1` avec un domaine | `0` pour ne pas toucher au pare-feu |
 | `NODOCK_HARDEN` | `1` | `0` pour retirer le bac à sable systemd des services |
 | `NODOCK_SEPARATE_APPS` | `1` | `0` : les apps tournent avec l'utilisateur de NoDock (sans isolation) |
+| `NODOCK_APPS_HOST` | `127.0.0.1` avec la publication, sinon `0.0.0.0` | Adresse d'écoute des commandes de démarrage proposées par NoDock (à mettre dans `nodock.env`) |
+| `NODOCK_CADDY_ADMIN_SOCKET` | `1` | Avec la publication : l'API admin de Caddy passe du port 2019 à un socket Unix réservé à `caddy`. `0` pour ne pas y toucher. Une directive `admin` déjà présente dans le Caddyfile est gardée |
 
 Une installation existante passe en mode VPS en relançant l'installateur avec
 `NODOCK_DOMAIN` (et les mêmes `NODOCK_HOME`, `NODOCK_USER`… qu'avant) : `NODOCK_HOST` et

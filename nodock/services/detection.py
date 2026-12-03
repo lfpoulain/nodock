@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol, TypeVar
 
+from nodock.config import apps_bind_host
 from nodock.services.nodock_config import CONFIG_FILENAMES, NodockConfig, parse_nodock_config_text
 
 # Where each detected value comes from (shown by the new-app page).
@@ -74,7 +75,6 @@ DEV_SERVER_RE = re.compile(
     r"|react-scripts\s+start|webpack\s+serve|webpack-dev-server|ng\s+serve|next\s+dev|nuxi?\s+dev|astro\s+dev)"
 )
 VITE_RE = re.compile(r"(?:^|[\s&;|])vite(?:\s|$)")
-HTTP_HOST_ARGS = "--host 0.0.0.0 --port $PORT"
 # A script is suggested as a `once` run only when nothing in it (or in its requirements) points to a server,
 # a bot or a loop that never ends: those must stay services.
 SERVER_MARKER_RE = re.compile(
@@ -305,7 +305,7 @@ def _node_start(
             ["Vite preview peut refuser un domaine personnalise (preview.allowedHosts) : prefere le runtime static avec build."]
             if vite else []
         )
-        return _node_script_command(package_manager, "preview", HTTP_HOST_ARGS), True, warnings
+        return _node_script_command(package_manager, "preview", _http_host_args()), True, warnings
     main = package.get("main")
     if isinstance(main, str) and main.strip():
         return f"node {shlex.quote(main.strip())}", True, []
@@ -314,9 +314,18 @@ def _node_start(
         return _node_script_command(package_manager, "start"), False, [warning]
     if "dev" in scripts:
         warning = "Seul un script dev a ete trouve: il lance un serveur de developpement."
-        args = HTTP_HOST_ARGS if vite else ""
+        args = _http_host_args() if vite else ""
         return _node_script_command(package_manager, "dev", args), False, [warning]
     return None, False, []
+
+
+def _http_host_args() -> str:
+    return f"--host {apps_bind_host()} --port $PORT"
+
+
+def _host_port(host: str) -> str:
+    """host:$PORT for --bind options, with brackets around an IPv6 address."""
+    return f"[{host}]:$PORT" if ":" in host else f"{host}:$PORT"
 
 
 def _uses_vite(scripts: dict[str, str], package: dict) -> bool:
@@ -455,14 +464,14 @@ def _python_start_command(reader: FileReader, entry: _PythonEntry | None, warnin
     if entry.kind == "asgi":
         if not _python_declares(reader, "uvicorn"):
             warnings.append("uvicorn n'est pas liste dans requirements.txt/pyproject.toml: ajoute-le pour demarrer l'app.")
-        return f"uvicorn {entry.module}:{entry.variable} --host 0.0.0.0 --port $PORT"
+        return f"uvicorn {entry.module}:{entry.variable} --host {apps_bind_host()} --port $PORT"
     if entry.kind == "flask":
         if entry.variable and _python_declares(reader, "gunicorn"):
-            return f"gunicorn --bind 0.0.0.0:$PORT {entry.module}:{entry.variable}"
+            return f"gunicorn --bind {_host_port(apps_bind_host())} {entry.module}:{entry.variable}"
         if not _python_declares(reader, "flask"):
             warnings.append("flask n'est pas liste dans requirements.txt/pyproject.toml: ajoute-le pour demarrer l'app.")
         warnings.append("Flask demarre avec son serveur de developpement: ajoute gunicorn aux dependances pour la production.")
-        return f"python -m flask --app {entry.module} run --host 0.0.0.0 --port $PORT"
+        return f"python -m flask --app {entry.module} run --host {apps_bind_host()} --port $PORT"
     return f"python {entry.path}"
 
 
@@ -514,7 +523,7 @@ def python_command_with_port(project_dir: Path, command: str) -> str:
         if target:
             parts[target_index] = target
 
-    parts = _set_cli_option(parts, "--host", "0.0.0.0")
+    parts = _set_cli_option(parts, "--host", apps_bind_host())
     parts = _set_cli_option(parts, "--port", "$PORT")
     return _shell_join_preserving_runtime_vars(parts)
 
@@ -600,7 +609,7 @@ def _shell_join_preserving_runtime_vars(parts: list[str]) -> str:
 
 def static_start_command(directory: str | Path = ".") -> str:
     clean_directory = str(directory or ".")
-    return f"python -m http.server $PORT --bind 0.0.0.0 --directory {shlex.quote(clean_directory)}"
+    return f"python -m http.server $PORT --bind {apps_bind_host()} --directory {shlex.quote(clean_directory)}"
 
 
 class _StartConfig(Protocol):

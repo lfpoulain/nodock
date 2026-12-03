@@ -24,6 +24,10 @@ NODOCK_HOST="${NODOCK_HOST:-0.0.0.0}"
 NODOCK_FIREWALL="${NODOCK_FIREWALL:-0}"
 NODOCK_PUBLIC_IPS="${NODOCK_PUBLIC_IPS:-}"
 CADDY_MIN_MINOR=8  # handle_errors with status codes, basic_auth, log file mode: Caddy 2.8+
+# Caddy's admin API listens on 127.0.0.1:2019 by default: any local process, apps included, could
+# rewrite the whole proxy config (e.g. drop NODOCK_ALLOWED_IPS). With the proxy on, it is moved to
+# a Unix socket only the caddy user can open. NODOCK_CADDY_ADMIN_SOCKET=0 leaves it alone.
+NODOCK_CADDY_ADMIN_SOCKET="${NODOCK_CADDY_ADMIN_SOCKET:-1}"
 NODOCK_HARDEN="${NODOCK_HARDEN:-1}"
 # App isolation, step 1: the apps (PM2, installs, builds) run as their own user, which cannot read
 # NoDock's database and secrets. NODOCK_SEPARATE_APPS=0 keeps them under the NoDock user.
@@ -420,6 +424,33 @@ caddy_import() {
   fi
 }
 
+# Move the admin API to a private Unix socket. Prints "changed" when the Caddyfile was modified: the
+# running Caddy then has to be restarted, since `caddy reload` would talk to the new address.
+# An admin directive already in the global options is the admin's choice and is kept.
+caddy_admin_socket() {
+  local caddyfile=/etc/caddy/Caddyfile home socket first
+  home="$(getent passwd caddy | cut -d: -f6)"
+  home="${home:-/var/lib/caddy}"
+  socket="unix/$home/admin.sock|0600"
+  first="$(grep -vE '^[[:space:]]*(#.*)?$' "$caddyfile" | head -n 1 | tr -d '[:space:]')"
+  if [[ "$first" == "{" ]]; then
+    # Global options block: look for an admin directive before its closing brace.
+    local admin
+    admin="$(awk 'NR==1,/^}/' <(grep -vE '^[[:space:]]*(#.*)?$' "$caddyfile") | grep -E '^[[:space:]]*admin([[:space:]]|$)' || true)"
+    if [[ -n "$admin" ]]; then
+      [[ "$admin" == *"$socket"* ]] || echo "Caddy: keeping the admin directive already in $caddyfile" >&2
+      return 0
+    fi
+    awk -v line="	admin $socket" '!done && /^[[:space:]]*\{[[:space:]]*$/ {print; print line; done=1; next} {print}' \
+      "$caddyfile" >"$caddyfile.nodock-tmp"
+  else
+    { printf '{\n\tadmin %s\n}\n\n' "$socket"; cat "$caddyfile"; } >"$caddyfile.nodock-tmp"
+  fi
+  chmod 0644 "$caddyfile.nodock-tmp"
+  mv "$caddyfile.nodock-tmp" "$caddyfile"
+  echo changed
+}
+
 if [[ "$NODOCK_PROXY" == "1" ]]; then
   # Caddy from its official repository: distributions ship versions too old for the publication
   # features (2.6 on Ubuntu 24.04).
@@ -515,8 +546,17 @@ EOF
   systemctl daemon-reload
   systemctl enable caddy nodock-proxy.path >/dev/null
   systemctl restart nodock-proxy.path
+  CADDY_ADMIN_CHANGED=""
+  if [[ "$NODOCK_CADDY_ADMIN_SOCKET" == "1" ]]; then
+    CADDY_ADMIN_CHANGED="$(caddy_admin_socket)"
+  fi
   runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-  systemctl reload-or-restart caddy
+  if [[ "$CADDY_ADMIN_CHANGED" == "changed" ]]; then
+    echo "Caddy: admin API moved to a Unix socket, restarting Caddy"
+    systemctl restart caddy
+  else
+    systemctl reload-or-restart caddy
+  fi
   # Apply the current list now (also after a NoDock update).
   systemctl start nodock-proxy.service || echo "Publication: see systemctl status nodock-proxy" >&2
 fi

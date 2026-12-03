@@ -1,9 +1,44 @@
 from __future__ import annotations
 
+import ipaddress
 import os
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
+
+ALL_INTERFACES = frozenset({"0.0.0.0", "::"})
+
+
+def proxy_enabled() -> bool:
+    """Apps published through Caddy (installer NODOCK_PROXY / NODOCK_DOMAIN)."""
+    return os.getenv("NODOCK_PROXY", "").strip().lower() == "caddy"
+
+
+def apps_bind_host() -> str:
+    """Address the start commands NoDock writes make the apps listen on.
+
+    Behind Caddy, the apps are only reached from 127.0.0.1: listening there keeps their ports closed
+    even when the firewall is down. Without the proxy they listen on every interface (direct access
+    from the LAN). NODOCK_APPS_HOST (an IP address) overrides both.
+    """
+    explicit = os.getenv("NODOCK_APPS_HOST", "").strip()
+    if explicit:
+        try:
+            return str(ipaddress.ip_address(explicit))
+        except ValueError:
+            pass
+    return "127.0.0.1" if proxy_enabled() else "0.0.0.0"
+
+
+def app_host_reachable(host: str) -> bool:
+    """True when an app listening on `host` can be reached the way NoDock serves it.
+
+    Caddy dials 127.0.0.1: `localhost` is not enough (Node may resolve it to ::1 only).
+    """
+    host = host.strip().strip("[]").lower()
+    if host in ALL_INTERFACES or host == apps_bind_host():
+        return True
+    return proxy_enabled() and host == "127.0.0.1"
 
 
 def _default_home() -> Path:
@@ -86,7 +121,7 @@ def get_settings() -> Settings:
         # Reverse proxies whose X-Forwarded-For / X-Forwarded-Proto are believed (login throttling per real
         # client address). Comma-separated addresses; never "*" when NoDock's port is reachable directly.
         trusted_proxies=os.getenv("NODOCK_TRUSTED_PROXIES", "127.0.0.1").strip() or "127.0.0.1",
-        proxy_enabled=os.getenv("NODOCK_PROXY", "").strip().lower() == "caddy",
+        proxy_enabled=proxy_enabled(),
         public_domain=os.getenv("NODOCK_DOMAIN", "").strip().lower(),
         public_ips=tuple(item for item in os.getenv("NODOCK_PUBLIC_IPS", "").replace(",", " ").split() if item),
         proxy_status_path=Path(os.getenv("NODOCK_PROXY_STATUS", "/var/lib/nodock-proxy/status.json")),
