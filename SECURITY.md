@@ -38,8 +38,10 @@ NoDock deploys and runs code on its host. Keep these assumptions in mind:
   `/docs` or `/openapi.json`.
 - **Publishing apps**: NoDock only writes a list of domains and local ports; a root-owned unit
   re-validates it (never NoDock's domain or port, never Caddy's admin API, no raw Caddy
-  directives) before writing Caddy's configuration, so neither NoDock nor an app can take
-  over Caddy.
+  directives) before writing Caddy's configuration. Caddy's admin API is moved from
+  `127.0.0.1:2019` to a Unix socket only the `caddy` user can open
+  (`NODOCK_CADDY_ADMIN_SOCKET=1`, the default), so neither NoDock nor an app can take over
+  Caddy, for instance to drop `NODOCK_ALLOWED_IPS`.
 - **Private GitHub repositories**: a private GitHub App with read-only access to the contents
   of the repositories the user chose. Installation tokens last one hour and reach Git through
   environment variables scoped to that repository's URL, never a URL, a command line or a log

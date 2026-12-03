@@ -2,6 +2,14 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+- **Sécurité, API admin de Caddy** : en mode publication, l'installateur la déplace de
+  `127.0.0.1:2019` vers un socket Unix que seul l'utilisateur `caddy` peut ouvrir. Avant, une
+  app (ou tout process local) pouvait réécrire la configuration de Caddy, par exemple retirer
+  la restriction `NODOCK_ALLOWED_IPS` du dashboard. `NODOCK_CADDY_ADMIN_SOCKET=0` garde
+  l'ancien comportement ; une directive `admin` déjà présente est conservée.
+
 ## [1.8.0] — 2026-12-03
 
 - **Apps isolées de NoDock** : les apps, PM2 et toutes les commandes qui exécutent leur code
