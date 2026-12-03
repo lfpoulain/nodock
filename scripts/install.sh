@@ -408,8 +408,19 @@ if [[ "$NODOCK_FIREWALL" == "1" ]]; then
   # from outside. The SSH ports come from sshd so this cannot lock you out.
   apt-get install -y ufw
   SSH_PORTS="$(sshd -T 2>/dev/null | awk '$1 == "port" {print $2}' | sort -u)"
+  # A rule that already covers an SSH port (e.g. limited to the admin's IP) is kept as is:
+  # adding "allow <port>/tcp" would open that port to everyone.
+  ufw_has_rule_for_port() {
+    local port="$1" names="$1(/tcp)?"
+    [[ "$port" == "22" ]] && names="$names|OpenSSH"
+    ufw show added 2>/dev/null | grep -qE "(^| )($names)( |\$)|port $port( |\$)"
+  }
   for port in ${SSH_PORTS:-22}; do
-    ufw allow "$port/tcp" comment "SSH" >/dev/null
+    if ufw_has_rule_for_port "$port"; then
+      echo "Firewall: keeping the existing rule for SSH port $port"
+    else
+      ufw allow "$port/tcp" comment "SSH" >/dev/null
+    fi
   done
   ufw allow 80/tcp comment "HTTP (Caddy)" >/dev/null
   ufw allow 443/tcp comment "HTTPS (Caddy)" >/dev/null
