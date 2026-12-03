@@ -21,6 +21,10 @@
             <button class="btn" type="button" data-load-versions>Rechercher</button>
             <button class="btn btn-primary" type="submit">Installer</button>
           </div>
+          {# A real list after "Rechercher": the datalist only opens while typing, in some browsers never. #}
+          <select class="input mono hidden" data-version-select aria-label="Versions {{ label }} disponibles">
+            <option value="">Choisir une version disponible...</option>
+          </select>
           <span class="field-hint" data-version-help>{% if kind == 'node' %}Distribution officielle nodejs.org avec npm et verification SHA-256.{% else %}Distribution python-build-standalone avec verification SHA-256.{% endif %} Recherche ou saisis une version complete.</span>
         </div>
       </form>

@@ -2,6 +2,16 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
+## [1.7.1] — 2026-12-03
+
+- **Correction, versions Node** : la recherche échouait entièrement depuis que nodejs.org
+  publie des pré-versions (Node 27 alpha) ; elles sont maintenant ignorées. Le premier deploy
+  d'une app Node sur un serveur sans Node (installation de la version recommandée) était
+  aussi touché.
+- **Python et Node** : après **Rechercher**, les versions disponibles s'affichent dans une
+  vraie liste déroulante (la liste de suggestions ne s'ouvrait qu'en tapant, selon le
+  navigateur).
+
 ## [1.7.0] — 2026-12-03
 
 - **Dépôts privés GitHub** : Paramètres → GitHub → **Connecter GitHub** crée une app GitHub

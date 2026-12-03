@@ -67,7 +67,12 @@ async def fetch_available_node_versions() -> list[str]:
     # can also be installed explicitly. LTS entries are shown before Current.
     latest: dict[int, tuple[str, bool]] = {}
     for release in releases:
-        version = normalize_node_version(release.get("version"), exact=True)
+        try:
+            version = normalize_node_version(release.get("version"), exact=True)
+        except ValueError:
+            continue  # pre-releases (v27.0.0-alpha.0) and anything unexpected: never offered
+        if not isinstance(release.get("files"), list):
+            continue
         major = int(version.split(".")[0])
         if major < 20 or f"linux-{arch}" not in release.get("files", []):
             continue

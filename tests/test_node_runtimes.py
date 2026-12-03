@@ -92,6 +92,10 @@ class NodeInstallationTests(unittest.IsolatedAsyncioTestCase):
             {"version": "v24.2.0", "files": ["linux-x64"], "lts": "Krypton"},
             {"version": "v26.0.0", "files": ["linux-x64"], "lts": False},
             {"version": "v22.5.0", "files": ["linux-arm64"], "lts": "Jod"},
+            # nodejs.org lists pre-releases too (seen with Node 27): skipped, never a failure.
+            {"version": "v27.0.0-alpha.0.2.0", "files": ["linux-x64"], "lts": False},
+            {"version": None, "files": ["linux-x64"]},
+            {"version": "v25.0.0", "lts": False},
         ]
         with patch.object(node_runtimes, "_node_arch", return_value="test-x64"), patch.dict(node_runtimes._available_cache, {}, clear=True), patch.object(node_runtimes, "read_url", return_value=json.dumps(releases).replace("linux-x64", "linux-test-x64").encode()):
             self.assertEqual(await node_runtimes.fetch_available_node_versions(), ["24.2.0", "26.0.0"])

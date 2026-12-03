@@ -1569,3 +1569,6 @@ select.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
 .publish-check .mono { min-width: 12rem; }
 .field-hint.text-ok { color: var(--green-text); }
 [data-auth-fields][hidden] { display: none; }
+
+/* Python and Node page: list of available versions after "Rechercher" */
+[data-version-select] { margin-top: 8px; }
