@@ -1562,3 +1562,10 @@ select.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ac
   .config-layout { grid-template-columns: 1fr; }
   .config-nav { display: none; }
 }
+
+/* Publication tab */
+.publish-checks { display: flex; flex-direction: column; gap: 8px; }
+.publish-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.publish-check .mono { min-width: 12rem; }
+.field-hint.text-ok { color: var(--green-text); }
+[data-auth-fields][hidden] { display: none; }

@@ -44,6 +44,7 @@ from nodock.services.instance_config import (
     app_subdomain,
     read_instance_config,
 )
+from nodock.services.publishing import read_publication
 from nodock.services.deployed_state import deployed_state_path
 
 from nodock.web.context import WebContext
@@ -302,6 +303,11 @@ class RouteHelpers(WebContext):
         public_url = app_open_url(
             instance_config, request_host=request_host, app_name=app_row.name, port=port, subdomain=subdomain
         )
+        if self.settings.proxy_enabled:
+            # Published through Caddy: the real HTTPS address wins over the address template.
+            publication = read_publication(self.settings, app_row.name)
+            if publication is not None and publication.enabled and publication.url:
+                public_url = publication.url
         return public_url, app_direct_url(instance_config, request_host=request_host, port=port)
 
     def _display_status(self, app_row: App, deployed: DeployedInfo | None) -> str:

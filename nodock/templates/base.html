@@ -7,7 +7,7 @@
   <link rel="icon" href="/static/logo-icon-transparent.png">
   <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
   {% if session %}
-  <script>window.NODOCK_LABELS = {{ ui_labels | tojson }};</script>
+  <script type="application/json" id="nodock-labels">{{ ui_labels | tojson }}</script>
   <script src="/static/js/nodock.js?v={{ asset_version }}"></script>
   <script src="/static/js/log-viewer.js?v={{ asset_version }}"></script>
   {% endif %}

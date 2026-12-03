@@ -13,6 +13,7 @@ from nodock.web.routes.settings import SettingsRoutes, ROUTES as SETTINGS_ROUTES
 from nodock.web.routes.runtimes import RuntimeRoutes, ROUTES as RUNTIMES_ROUTES
 from nodock.web.routes.jobs import JobRoutes, ROUTES as JOBS_ROUTES
 from nodock.web.routes.tools import ToolRoutes, ROUTES as TOOLS_ROUTES
+from nodock.web.routes.publish import PublishRoutes, ROUTES as PUBLISH_ROUTES
 
 
 class WebRoutes(
@@ -29,6 +30,7 @@ class WebRoutes(
     RuntimeRoutes,
     JobRoutes,
     ToolRoutes,
+    PublishRoutes,
 ):
     pass
 
@@ -46,4 +48,5 @@ ROUTE_GROUPS = (
     RUNTIMES_ROUTES,
     JOBS_ROUTES,
     TOOLS_ROUTES,
+    PUBLISH_ROUTES,
 )

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Double authentification - NoDock</title>
+  <link rel="icon" href="/static/logo-icon-transparent.png">
+  <link rel="stylesheet" href="/static/app.css?v={{ asset_version }}">
+</head>
+<body>
+<div class="page-unauth">
+  <div class="login-box">
+    <div class="login-brand">
+      <img class="login-logo" src="/static/logo-icon-transparent.png" width="76" height="76" alt="">
+      <img class="login-wordmark" src="/static/logo-wordmark.png" width="150" height="35" alt="NoDock">
+      <p class="login-tagline">Tes scripts et petites apps, deployes depuis Git, sans Docker.</p>
+    </div>
+
+    {% if notice %}
+      <div class="form-warn" style="margin-bottom:16px">{{ notice }}</div>
+    {% endif %}
+    {% if error %}
+      <div class="form-error" style="margin-bottom:16px">{{ error }}</div>
+    {% endif %}
+
+    <form class="col gap-3" method="post" action="/login/2fa">
+      <div class="field">
+        <label class="field-label" for="code">Code de double authentification</label>
+        <input class="input mono" id="code" name="code" inputmode="numeric" pattern="[0-9 ]*" maxlength="8" autocomplete="one-time-code" required autofocus>
+        <span class="field-hint">Le code a 6 chiffres affiche par ton application d'authentification.</span>
+      </div>
+      <button class="btn btn-primary w-full" style="margin-top:4px" type="submit">Valider</button>
+      <a class="btn btn-ghost w-full" href="/login">Recommencer la connexion</a>
+    </form>
+  </div>
+</div>
+</body>
+</html>

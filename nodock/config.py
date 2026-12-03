@@ -24,6 +24,14 @@ class Settings:
     pm2_binary: str
     secure_cookies: bool
     snapshot_predeploy_retention: int
+    trusted_proxies: str = "127.0.0.1"
+    # Publication of apps through Caddy (installer NODOCK_PROXY / NODOCK_DOMAIN).
+    proxy_enabled: bool = False
+    public_domain: str = ""
+    public_ips: tuple[str, ...] = ()
+    proxy_status_path: Path = Path("/var/lib/nodock-proxy/status.json")
+    proxy_log_dir: Path = Path("/var/log/caddy/nodock")
+    caddy_binary: str = "caddy"
 
     @property
     def apps_dir(self) -> Path:
@@ -71,6 +79,15 @@ def get_settings() -> Settings:
         pm2_binary=os.getenv("NODOCK_PM2", "pm2"),
         secure_cookies=os.getenv("NODOCK_SECURE_COOKIES", "false").lower() in ("1", "true", "yes"),
         snapshot_predeploy_retention=max(0, int(os.getenv("NODOCK_SNAPSHOT_PREDEPLOY_RETENTION", "5"))),
+        # Reverse proxies whose X-Forwarded-For / X-Forwarded-Proto are believed (login throttling per real
+        # client address). Comma-separated addresses; never "*" when NoDock's port is reachable directly.
+        trusted_proxies=os.getenv("NODOCK_TRUSTED_PROXIES", "127.0.0.1").strip() or "127.0.0.1",
+        proxy_enabled=os.getenv("NODOCK_PROXY", "").strip().lower() == "caddy",
+        public_domain=os.getenv("NODOCK_DOMAIN", "").strip().lower(),
+        public_ips=tuple(item for item in os.getenv("NODOCK_PUBLIC_IPS", "").replace(",", " ").split() if item),
+        proxy_status_path=Path(os.getenv("NODOCK_PROXY_STATUS", "/var/lib/nodock-proxy/status.json")),
+        proxy_log_dir=Path(os.getenv("NODOCK_PROXY_LOG_DIR", "/var/log/caddy/nodock")),
+        caddy_binary=os.getenv("NODOCK_CADDY", "caddy"),
     )
 
 

@@ -1,0 +1,153 @@
+{#- Publication tab. Reads `app`, `csrf_token` and `tab_publish` (see PublishRoutes._publish_tab_context). -#}
+{% from "_macros.html" import icon %}
+{% set tp = tab_publish %}
+{% set pub = tp.publication %}
+  <section class="tab-panel" id="panel-publish">
+    {% if tp.message %}<div class="form-success" style="margin-bottom:14px">{{ tp.message }}</div>{% endif %}
+    {% if tp.error %}<div class="form-error" style="margin-bottom:14px">{{ tp.error }}</div>{% endif %}
+
+    {% if not tp.proxy_enabled %}
+      <div class="card">
+        <div class="card-h"><span class="card-icon">{{ icon('publish', 15) }}</span><h3>Publier sur Internet</h3><span class="sub">non installe sur ce serveur</span></div>
+        <div class="card-b form-section">
+          <p class="muted" style="margin:0">NoDock peut mettre chaque app en ligne en HTTPS sur son propre nom de domaine, avec Caddy : certificat automatique, liste d'IP autorisees, mot de passe et journal des visites.</p>
+          <p class="muted" style="margin:0">Pour l'activer, relance l'installateur sur le serveur avec <code class="code-inline">NODOCK_PROXY=1</code> (ou <code class="code-inline">NODOCK_DOMAIN=nodock.example.com</code> pour publier aussi NoDock). Voir docs/INSTALL.md, section VPS.</p>
+        </div>
+      </div>
+    {% else %}
+      <div class="card" style="margin-bottom:14px" id="publish-status"
+           {% if pub %}data-publish-check="/api/v1/apps/{{ app.name }}/publish/check"{% endif %}>
+        <div class="card-h" style="flex-wrap:wrap">
+          <span class="card-icon">{{ icon('publish', 15) }}</span>
+          <h3>Sur Internet</h3>
+          {% if pub and pub.enabled %}
+            <span class="badge badge-success">publiee</span>
+          {% elif pub %}
+            <span class="badge badge-stopped">retiree</span>
+          {% else %}
+            <span class="badge badge-draft">non publiee</span>
+          {% endif %}
+          <div class="spacer"></div>
+          {% if pub and pub.enabled %}
+            <form method="post" action="/apps/{{ app.name }}/publish/disable">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-sm btn-danger" type="submit">Retirer d'Internet</button>
+            </form>
+          {% endif %}
+        </div>
+        <div class="card-b form-section">
+          {% if pub and pub.enabled %}
+            <div class="kv">
+              <div class="k">Adresse</div>
+              <div class="v">{% for host in pub.hosts %}<a class="mono" href="https://{{ host }}" target="_blank" rel="noreferrer">https://{{ host }}</a>{% if not loop.last %}<br>{% endif %}{% endfor %}</div>
+              <div class="k">Vers</div>
+              <div class="v mono">{% if tp.port %}127.0.0.1:{{ tp.port }}{% else %}-{% endif %}</div>
+              <div class="k">Acces</div>
+              <div class="v">{% if pub.allow %}{{ pub.allow | length }} adresse(s) autorisee(s){% else %}tout le monde{% endif %}{% if pub.auth_user %}, mot de passe ({{ pub.auth_user }}){% endif %}</div>
+              <div class="k">Caddy</div>
+              <div class="v" data-proxy-state>{{ tp.proxy.message }}</div>
+            </div>
+            {% if not tp.port %}
+              <div class="form-warn">Pas encore deployee : l'adresse s'activera apres le premier deploy.</div>
+            {% endif %}
+            <div class="publish-checks" data-publish-hosts>
+              {% for host in pub.hosts %}
+                <div class="publish-check" data-host="{{ host }}">
+                  <span class="mono">{{ host }}</span>
+                  <span class="chip chip-muted" data-dns>DNS : verification...</span>
+                  <span class="chip chip-muted" data-cert>Certificat : verification...</span>
+                </div>
+              {% endfor %}
+            </div>
+            <p class="field-hint" data-check-detail></p>
+          {% else %}
+            <p class="muted" style="margin:0">Publie l'app sur ton propre nom de domaine : Caddy obtient le certificat HTTPS tout seul. Les visiteurs arrivent sur Caddy, jamais directement sur le port de l'app (ferme par le pare-feu).</p>
+            {% if tp.proxy.state == 'error' %}<div class="form-error">Caddy : {{ tp.proxy.message }}</div>{% endif %}
+          {% endif %}
+        </div>
+      </div>
+
+      <form class="card settings-form" style="margin-bottom:14px" method="post" action="/apps/{{ app.name }}/publish" id="publish" data-dirty-guard>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="card-h"><span class="card-icon">{{ icon('settings', 15) }}</span><h3>{% if pub %}Reglages de publication{% else %}Publier cette app{% endif %}</h3><span class="sub">s'applique tout de suite</span></div>
+        <div class="card-b form-section">
+          <div class="field">
+            <label class="field-label" for="publish-hosts">Nom de domaine</label>
+            <div class="row gap-2">
+              <input class="input mono" id="publish-hosts" name="hosts" value="{{ tp.hosts_text }}" placeholder="monapp.example.com" required autocomplete="off" spellcheck="false" style="flex:1">
+              <button class="btn" type="button" data-dns-check>Verifier le DNS</button>
+            </div>
+            <span class="field-hint" data-dns-result>Cree d'abord un enregistrement DNS A (et AAAA) vers ce serveur. Plusieurs domaines : separe-les par des espaces.</span>
+          </div>
+
+          {% if tp.dns_warning %}
+            <label class="row gap-2" style="align-items:flex-start">
+              <input type="checkbox" name="confirm_dns" value="1">
+              <span>Publier quand meme (DNS en cours de propagation, ou serveur derriere une IP que NoDock ne voit pas). Le certificat ne sera obtenu qu'une fois le DNS correct.</span>
+            </label>
+          {% endif %}
+
+          <div class="field">
+            <label class="field-label" for="publish-allow">Adresses autorisees <span class="muted">(facultatif)</span></label>
+            <textarea class="textarea mono" id="publish-allow" name="allow" rows="3" placeholder="203.0.113.4&#10;2001:db8::/32">{{ tp.allow_text }}</textarea>
+            <span class="field-hint">Une IP ou une plage par ligne. Vide = accessible a tout le monde. Les autres adresses voient la connexion coupee.</span>
+          </div>
+
+          <div class="field">
+            <div class="field-label">Mot de passe d'acces <span class="muted">(facultatif)</span></div>
+            <div class="col gap-2">
+              {% if pub and pub.auth_user %}
+                <label class="row gap-2"><input type="radio" name="auth_mode" value="keep" checked> Garder le mot de passe actuel ({{ pub.auth_user }})</label>
+              {% endif %}
+              <label class="row gap-2"><input type="radio" name="auth_mode" value="none"{% if not (pub and pub.auth_user) %} checked{% endif %}> Pas de mot de passe</label>
+              <label class="row gap-2"><input type="radio" name="auth_mode" value="set" data-auth-set> {% if pub and pub.auth_user %}Changer le mot de passe{% else %}Demander un mot de passe{% endif %}</label>
+            </div>
+            <div class="form-row-2" data-auth-fields>
+              <div class="field">
+                <label class="field-label" for="publish-auth-user">Utilisateur</label>
+                <input class="input" id="publish-auth-user" name="auth_user" value="{{ pub.auth_user if pub and pub.auth_user else '' }}" autocomplete="off">
+              </div>
+              <div class="field">
+                <label class="field-label" for="publish-auth-password">Mot de passe</label>
+                <input class="input" id="publish-auth-password" name="auth_password" type="password" minlength="8" autocomplete="new-password">
+              </div>
+            </div>
+            <span class="field-hint">Le navigateur demande l'utilisateur et le mot de passe avant d'ouvrir l'app (utile pour un outil interne). Seule une empreinte bcrypt est gardee.</span>
+          </div>
+
+          <div class="btn-row" style="justify-content:flex-end">
+            <button class="btn btn-primary" type="submit">{% if pub and pub.enabled %}Enregistrer{% else %}Publier{% endif %}</button>
+          </div>
+        </div>
+      </form>
+
+      {% if pub %}
+        <div class="card" id="publish-access-log">
+          <div class="card-h"><span class="card-icon">{{ icon('logs', 15) }}</span><h3>Visites recentes</h3><span class="sub">journal d'acces de Caddy, 100 dernieres requetes</span></div>
+          {% if tp.access_log %}
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th>Heure</th><th>Adresse</th><th>Requete</th><th>Statut</th><th>Duree</th></tr></thead>
+                <tbody>
+                  {% for entry in tp.access_log %}
+                    <tr>
+                      <td class="mono">{{ entry.time | localtime if entry.time else '-' }}</td>
+                      <td class="mono">{{ entry.ip }}</td>
+                      <td class="mono" style="word-break:break-all">{{ entry.method }} {{ entry.uri }}</td>
+                      <td><span class="chip {{ 'chip-ok' if entry.status and entry.status < 400 else ('chip-pending' if entry.status and entry.status < 500 else 'chip-danger') }}">{{ entry.status or '-' }}</span></td>
+                      <td class="mono">{{ entry.duration_ms }} ms</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% elif tp.access_log is none %}
+            <div class="card-b muted">Pas encore de journal : il apparait apres la premiere visite.</div>
+          {% else %}
+            <div class="card-b muted">Aucune visite pour le moment.</div>
+          {% endif %}
+        </div>
+      {% endif %}
+    {% endif %}
+  </section>
+<script src="/static/js/publish.js?v={{ asset_version }}" defer></script>

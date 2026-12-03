@@ -18,11 +18,15 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from nodock import totp
 from nodock.config import Settings, chmod_private
 from nodock.services.file_io import atomic_write_text
 from nodock.models import Setting
 
 SESSION_COOKIE = "nd_session"
+# Set between a right password and the 2FA code; it never opens a session by itself.
+PENDING_LOGIN_COOKIE = "nd_login"
+PENDING_LOGIN_MAX_AGE = 5 * 60
 SESSION_MAX_AGE = 60 * 60 * 12
 PBKDF2_ITERATIONS = 260_000
 MIN_ADMIN_PASSWORD_LENGTH = 8
@@ -104,9 +108,14 @@ def verify_password(password: str, password_hash: str) -> bool:
     return hmac.compare_digest(digest, expected)
 
 
-@lru_cache(maxsize=8)
 def _read_secret(path: Path) -> bytes:
-    # session.key is created at startup (ensure_layout) and only replaced by rotate_session_key.
+    # session.key is created at startup (ensure_layout) and only replaced by rotate_session_key, possibly
+    # from another process (`nodock reset-password`): the modification time tells when to read it again.
+    return _read_secret_version(path, path.stat().st_mtime_ns)
+
+
+@lru_cache(maxsize=8)
+def _read_secret_version(path: Path, _mtime_ns: int) -> bytes:
     return path.read_text(encoding="utf-8").encode("utf-8")
 
 
@@ -114,7 +123,7 @@ def rotate_session_key(settings: Settings) -> None:
     """Invalidate every signed session, e.g. after a password change."""
     atomic_write_text(settings.session_key_path, secrets.token_urlsafe(48))
     chmod_private(settings.session_key_path)
-    _read_secret.cache_clear()
+    _read_secret_version.cache_clear()
 
 
 def sign_payload(payload: dict[str, Any], settings: Settings) -> str:
@@ -148,7 +157,7 @@ def _pad_b64(value: str) -> bytes:
 
 def create_session_cookie(username: str, settings: Settings) -> str:
     return sign_payload(
-        {"sub": username, "csrf": secrets.token_urlsafe(32), "iat": int(time.time())},
+        {"typ": "session", "sub": username, "csrf": secrets.token_urlsafe(32), "iat": int(time.time())},
         settings,
     )
 
@@ -162,6 +171,33 @@ def set_session_cookie(response: RedirectResponse, username: str, settings: Sett
         secure=settings.secure_cookies,
         max_age=SESSION_MAX_AGE,
     )
+
+
+def set_pending_login_cookie(response: RedirectResponse, username: str, settings: Settings) -> None:
+    """The password was right and the account has 2FA: remember that for a few minutes, not more."""
+    response.set_cookie(
+        PENDING_LOGIN_COOKIE,
+        sign_payload({"typ": "pending-login", "sub": username, "iat": int(time.time())}, settings),
+        httponly=True,
+        samesite="strict",
+        secure=settings.secure_cookies,
+        max_age=PENDING_LOGIN_MAX_AGE,
+        path="/login",
+    )
+
+
+def clear_pending_login_cookie(response) -> None:
+    response.delete_cookie(PENDING_LOGIN_COOKIE, path="/login")
+
+
+def pending_login_username(request: Request) -> str | None:
+    token = request.cookies.get(PENDING_LOGIN_COOKIE)
+    if not token:
+        return None
+    payload = unsign_payload(token, request.app.state.settings, max_age=PENDING_LOGIN_MAX_AGE)
+    if not payload or payload.get("typ") != "pending-login":
+        return None
+    return str(payload.get("sub", "")) or None
 
 
 def get_session(request: Request) -> SessionPayload | None:
@@ -179,7 +215,9 @@ def _read_session(request: Request) -> SessionPayload | None:
     if not token:
         return None
     payload = unsign_payload(token, settings)
-    if not payload:
+    # Cookies signed for another purpose (the 2FA step) never count as a session. Sessions signed before
+    # the "typ" field existed are still sessions.
+    if not payload or payload.get("typ", "session") != "session":
         return None
     return SessionPayload(
         username=str(payload.get("sub", "")),
@@ -279,4 +317,103 @@ async def change_admin_password(db: AsyncSession, current: str, new: str, confir
     if not hmac.compare_digest(new.encode("utf-8"), confirmation.encode("utf-8")):
         raise ValueError("Les deux saisies du nouveau mot de passe sont differentes.")
     stored_hash.value = hash_password(new)
+    await db.commit()
+
+
+TOTP_SECRET_KEY = "admin.totp_secret"
+TOTP_PENDING_KEY = "admin.totp_pending"
+TOTP_LAST_STEP_KEY = "admin.totp_last_step"
+
+
+async def _setting(db: AsyncSession, key: str) -> Setting | None:
+    return (await db.execute(select(Setting).where(Setting.key == key))).scalar_one_or_none()
+
+
+async def _put_setting(db: AsyncSession, key: str, value: str) -> None:
+    row = await _setting(db, key)
+    if row is None:
+        db.add(Setting(key=key, value=value))
+    else:
+        row.value = value
+
+
+async def _drop_setting(db: AsyncSession, key: str) -> None:
+    row = await _setting(db, key)
+    if row is not None:
+        await db.delete(row)
+
+
+async def totp_enabled(db: AsyncSession) -> bool:
+    return await _setting(db, TOTP_SECRET_KEY) is not None
+
+
+async def totp_pending_secret(db: AsyncSession) -> str | None:
+    row = await _setting(db, TOTP_PENDING_KEY)
+    return row.value if row else None
+
+
+async def verify_admin_totp(db: AsyncSession, code: str) -> bool:
+    """Check a login code against the enabled secret. Each code is accepted once."""
+    secret = await _setting(db, TOTP_SECRET_KEY)
+    if secret is None:
+        return False
+    last = await _setting(db, TOTP_LAST_STEP_KEY)
+    try:
+        after = int(last.value) if last else -1
+    except ValueError:
+        after = -1
+    step = totp.matching_step(secret.value, code, after=after)
+    if step is None:
+        return False
+    await _put_setting(db, TOTP_LAST_STEP_KEY, str(step))
+    await db.commit()
+    return True
+
+
+async def start_totp_setup(db: AsyncSession) -> str:
+    """A new secret waiting for its first code; the 2FA is not required until that code is checked."""
+    secret = totp.generate_secret()
+    await _put_setting(db, TOTP_PENDING_KEY, secret)
+    await db.commit()
+    return secret
+
+
+async def confirm_totp_setup(db: AsyncSession, code: str) -> None:
+    """Turn the pending secret on once the authenticator app gives a right code. Raises ValueError."""
+    pending = await _setting(db, TOTP_PENDING_KEY)
+    if pending is None:
+        raise ValueError("Aucune activation en cours : recommence l'activation.")
+    step = totp.matching_step(pending.value, code)
+    if step is None:
+        raise ValueError("Code incorrect. Verifie l'heure du telephone et saisis le code affiche maintenant.")
+    await _put_setting(db, TOTP_SECRET_KEY, pending.value)
+    await _put_setting(db, TOTP_LAST_STEP_KEY, str(step))
+    await db.delete(pending)
+    await db.commit()
+
+
+async def cancel_totp_setup(db: AsyncSession) -> None:
+    await _drop_setting(db, TOTP_PENDING_KEY)
+    await db.commit()
+
+
+async def disable_totp(db: AsyncSession, current_password: str | None = None, code: str | None = None) -> None:
+    """Turn the 2FA off. From the web page both the password and a code are checked (ValueError);
+    the server command (`nodock disable-2fa`) passes neither."""
+    if current_password is not None:
+        _, stored_hash = await _admin_settings(db)
+        if stored_hash is None or not verify_password(current_password, stored_hash.value):
+            raise ValueError("Mot de passe actuel incorrect.")
+    if code is not None and not await verify_admin_totp(db, code):
+        raise ValueError("Code de double authentification incorrect.")
+    for key in (TOTP_SECRET_KEY, TOTP_PENDING_KEY, TOTP_LAST_STEP_KEY):
+        await _drop_setting(db, key)
+    await db.commit()
+
+
+async def reset_admin_password(db: AsyncSession, new: str) -> None:
+    """Server-side recovery (`nodock reset-password`): no current password needed."""
+    if len(new) < MIN_ADMIN_PASSWORD_LENGTH:
+        raise ValueError(f"Le mot de passe doit contenir au moins {MIN_ADMIN_PASSWORD_LENGTH} caracteres.")
+    await _put_setting(db, "admin.password_hash", hash_password(new))
     await db.commit()

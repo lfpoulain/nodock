@@ -107,7 +107,7 @@ class ScaffoldPageTests(unittest.TestCase):
         self.assertIn('data-app="sample"', page.text)
         self.assertIn("/static/js/app-detail.js", page.text)
         self.assertIn("/static/js/nodock.js", page.text)
-        self.assertIn("window.NODOCK_LABELS", page.text)
+        self.assertIn('id="nodock-labels"', page.text)
         self.assertNotIn("function openTab", page.text)
 
     def test_only_the_active_tab_is_built(self):

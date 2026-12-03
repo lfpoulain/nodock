@@ -101,6 +101,7 @@ class AppRoutes(WebContext):
             "variables": self._variables_tab_context,
             "files": self._files_tab_context,
             "backups": self._backups_tab_context,
+            "publish": self._publish_tab_context,
         }
         tab_context = await builders[active_tab](request, db, app_row, state)
         return self.templates.TemplateResponse(
@@ -199,7 +200,7 @@ class AppRoutes(WebContext):
         return self.app_payload(app_row, await self.app_state(request, db, app_row))
 
 
-APP_TABS = ("overview", "config", "variables", "files", "backups")
+APP_TABS = ("overview", "config", "variables", "files", "backups", "publish")
 # Old tab names still reach the page from bookmarks and redirects.
 APP_TAB_ALIASES = {"settings": "config", "env": "variables", "snapshots": "backups", "danger": "config"}
 

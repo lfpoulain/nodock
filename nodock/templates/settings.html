@@ -84,6 +84,102 @@
     </div>
   </form>
 
+  <section class="card settings-form" id="two-factor" style="margin-bottom:18px">
+    <div class="card-h" style="flex-wrap:wrap">
+      <h3>Double authentification</h3>
+      {% if totp_enabled %}
+        <span class="badge badge-success">activee</span>
+      {% else %}
+        <span class="badge badge-stopped">desactivee</span>
+      {% endif %}
+    </div>
+    <div class="card-b form-section">
+      {% if totp_message %}
+        <div class="form-success">{{ totp_message }}</div>
+      {% endif %}
+      {% if totp_error %}
+        <div class="form-error">{{ totp_error }}</div>
+      {% endif %}
+      {% if totp_enabled %}
+        <p class="field-hint">Chaque connexion demande le mot de passe puis un code a 6 chiffres de ton application d'authentification. Telephone perdu : <code class="code-inline">nodock disable-2fa</code> sur le serveur (voir docs/INSTALL.md).</p>
+        <form class="col gap-3" method="post" action="/settings/2fa/disable">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="form-row-2">
+            <div class="field">
+              <label class="field-label" for="totp-disable-password">Mot de passe actuel</label>
+              <input class="input" id="totp-disable-password" name="current_password" type="password" autocomplete="current-password" required>
+            </div>
+            <div class="field">
+              <label class="field-label" for="totp-disable-code">Code actuel</label>
+              <input class="input mono" id="totp-disable-code" name="code" inputmode="numeric" maxlength="8" autocomplete="one-time-code" required>
+            </div>
+          </div>
+          <div class="btn-row" style="justify-content:flex-end">
+            <button class="btn btn-danger" type="submit">Desactiver la double authentification</button>
+          </div>
+        </form>
+      {% elif totp_pending %}
+        <p class="field-hint">1. Dans ton application d'authentification (Aegis, 2FAS, Google Authenticator, Bitwarden...), ajoute un compte avec cette cle de configuration, ou ouvre le lien depuis le telephone :</p>
+        <div class="field">
+          <code class="code-inline mono" style="font-size:1.05em;user-select:all">{{ totp_pending }}</code>
+          <a class="field-hint" href="{{ totp_uri }}">Ouvrir dans l'application d'authentification</a>
+        </div>
+        <form class="col gap-3" method="post" action="/settings/2fa/confirm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="field">
+            <label class="field-label" for="totp-confirm-code">2. Code affiche par l'application</label>
+            <input class="input mono" id="totp-confirm-code" name="code" inputmode="numeric" maxlength="8" autocomplete="one-time-code" required>
+          </div>
+          <div class="btn-row" style="justify-content:flex-end">
+            <button class="btn btn-ghost" type="submit" form="totp-cancel-form">Annuler</button>
+            <button class="btn btn-primary" type="submit">Activer</button>
+          </div>
+        </form>
+        <form id="totp-cancel-form" method="post" action="/settings/2fa/cancel">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        </form>
+      {% else %}
+        <p class="field-hint">Recommandee des que NoDock est joignable depuis Internet : un mot de passe vole ne suffit plus pour entrer.</p>
+        <form method="post" action="/settings/2fa/start">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="btn-row" style="justify-content:flex-end">
+            <button class="btn btn-primary" type="submit">Activer la double authentification</button>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card" id="publishing" style="margin-bottom:18px">
+    <div class="card-h" style="flex-wrap:wrap">
+      <h3>Publication des apps sur Internet</h3>
+      {% if proxy.state == 'disabled' %}
+        <span class="badge badge-stopped">non installee</span>
+      {% elif proxy.state == 'error' %}
+        <span class="badge badge-crashed">erreur</span>
+      {% else %}
+        <span class="badge badge-success">Caddy</span>
+      {% endif %}
+    </div>
+    <div class="card-b form-section">
+      {% if proxy.state == 'disabled' %}
+        <p class="field-hint">Relance l'installateur avec <code class="code-inline">NODOCK_PROXY=1</code> (ou <code class="code-inline">NODOCK_DOMAIN=...</code>) pour publier les apps en HTTPS avec Caddy depuis leur onglet Publication.</p>
+      {% else %}
+        {% if proxy.state == 'error' %}<div class="form-error">{{ proxy.message }}</div>{% else %}<p class="field-hint">{{ proxy.message }}{% if proxy.applied_at %} Derniere application : {{ proxy.applied_at | localtime }}.{% endif %}</p>{% endif %}
+        {% if publications %}
+          <div class="kv">
+            {% for name, pub in publications.items() %}
+              <div class="k"><a href="/apps/{{ name }}?tab=publish">{{ name }}</a></div>
+              <div class="v">{% if pub.enabled %}<span class="mono">{{ pub.hosts | join(', ') }}</span>{% if pub.allow %} · IP filtrees{% endif %}{% if pub.auth_user %} · mot de passe{% endif %}{% else %}<span class="muted">retiree</span>{% endif %}</div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="field-hint">Aucune app publiee. Ouvre une app, onglet <b>Publication</b>.</p>
+        {% endif %}
+      {% endif %}
+    </div>
+  </section>
+
   <form class="card" method="post" action="/settings/global-env" id="global-env-form" style="margin-bottom:18px">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="card-h" style="flex-wrap:wrap">
@@ -173,6 +269,8 @@
           <div class="v mono">{{ 'true' if settings.secure_cookies else 'false' }}</div>
           <div class="k">Variable</div>
           <div class="v"><code class="code-inline">NODOCK_SECURE_COOKIES</code></div>
+          <div class="k">Double authentification</div>
+          <div class="v"><a href="#two-factor">{{ 'activee' if totp_enabled else 'desactivee' }}</a></div>
         </div>
       </div>
     </div>
@@ -216,26 +314,5 @@
     </tr>
   </template>
 </div>
-<script>
-  const globalRows = document.getElementById('global-env-rows');
-  const globalTemplate = document.getElementById('global-env-row-template');
-  const addGlobalRow = document.getElementById('add-global-env-row');
-
-  function bindGlobalRow(row) {
-    row.querySelector('.global-env-remove-row').addEventListener('click', () => {
-      row.remove();
-      if (!globalRows.querySelector('.global-env-row')) addGlobalEnvRow();
-    });
-  }
-
-  function addGlobalEnvRow() {
-    const row = globalTemplate.content.firstElementChild.cloneNode(true);
-    globalRows.appendChild(row);
-    bindGlobalRow(row);
-    row.querySelector('input[name="global_key"]').focus();
-  }
-
-  globalRows.querySelectorAll('.global-env-row').forEach(bindGlobalRow);
-  addGlobalRow.addEventListener('click', addGlobalEnvRow);
-</script>
+<script src="/static/js/settings.js?v={{ asset_version }}"></script>
 {% endblock %}

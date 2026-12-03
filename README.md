@@ -39,7 +39,7 @@ sudo bash scripts/install.sh    # prints the generated admin password at the end
 
 Then open `http://<server-ip>:8080`. The interface and the documentation are in French.
 Read [SECURITY.md](SECURITY.md) before installing: NoDock runs trusted code on its host and
-belongs on a local network.
+belongs on a local network, a VPN or behind HTTPS with 2FA (`NODOCK_DOMAIN=...`, see docs/INSTALL.md).
 
 ## Français
 
@@ -100,7 +100,15 @@ L'installateur affiche à la fin le mot de passe `admin` qu'il a généré (pour
 **Continuer** → **Lancer le premier deploy**. Si aucun Python ou Node n'est installé, le
 premier deploy installe la version recommandée.
 
-Le détail de l'installation, des mises à jour et des sauvegardes est dans
+Sur un VPS joignable depuis Internet, donne un nom de domaine : NoDock passe derrière Caddy
+en HTTPS, n'écoute plus que localement et le pare-feu ne laisse ouverts que SSH, 80 et 443.
+Active ensuite la double authentification dans **Paramètres**.
+
+```bash
+sudo env NODOCK_DOMAIN=nodock.example.com bash scripts/install.sh
+```
+
+Le détail de l'installation, du mode VPS, des mises à jour et des sauvegardes est dans
 [docs/INSTALL.md](docs/INSTALL.md).
 
 ### Comprendre le modèle en 30 secondes

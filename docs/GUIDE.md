@@ -204,6 +204,20 @@ Dans **Paramètres > Ouverture des apps**, indique un template comme
 choisit son sous-domaine dans **Nom et adresse**. NoDock ne configure ni DNS ni reverse
 proxy : il génère les liens **Ouvrir** et **IP:port**.
 
+## Publication sur Internet
+
+Sur un serveur installé en mode VPS (`NODOCK_DOMAIN` ou `NODOCK_PROXY=1`), l'onglet
+**Publication** d'une app la met en ligne en HTTPS sur ton nom de domaine :
+
+1. Crée un enregistrement DNS `A` (et `AAAA`) vers le serveur, puis **Vérifier le DNS**.
+2. **Publier** : Caddy obtient le certificat en quelques secondes ; l'onglet suit l'état
+   (DNS, certificat, application par Caddy).
+3. Facultatif : limite l'accès à certaines IP ou demande un mot de passe.
+
+Le bouton **Ouvrir** de l'app mène alors à son adresse HTTPS. **Retirer d'Internet** la
+dépublie sans perdre ses réglages ; supprimer l'app la retire aussi de Caddy. Détails et
+sécurité : [INSTALL.md](INSTALL.md#publier-les-apps-sur-internet).
+
 ## Logs
 
 - **Logs** (fiche de l'app) : `Erreurs (stderr)`, `Sortie (stdout)` ou `Tout`. Une app

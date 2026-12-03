@@ -1,6 +1,14 @@
 /* NoDock shared client helpers (window.NoDock). Loaded by base.html on every page. */
 (function () {
-  const labels = window.NODOCK_LABELS || {};
+  // Read from a JSON block: the Content-Security-Policy forbids inline scripts.
+  const labels = (() => {
+    try {
+      return JSON.parse(document.getElementById('nodock-labels')?.textContent || '{}');
+    } catch {
+      return {};
+    }
+  })();
+  window.NODOCK_LABELS = labels;
   const secretKey = new RegExp(labels.secret_key_pattern || 'KEY|TOKEN|SECRET|PASS|PWD|PRIVATE|CREDENTIAL', 'i');
   const statusDots = labels.status_dots || ['running', 'starting', 'deploying'];
   const jobDots = labels.job_dots || ['queued', 'running'];

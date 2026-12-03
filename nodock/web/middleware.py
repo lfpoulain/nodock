@@ -12,12 +12,52 @@ from nodock.security import get_session
 from nodock.services.app_config import AppConfigError
 from nodock.services.jobs import AppBusyError, redact_text
 
-# Per-app POST routes that can change a port or a subdomain alias, both unique across apps: they run
+# Per-app POST routes that can change a port, a subdomain alias or a published domain, all unique across apps: they run
 # under the global port lock so two saves cannot claim the same value. Other per-app edits only need
 # the app's own mutation lock.
-PORT_ROUTES = {"address", "settings", "config/edit"}
+PORT_ROUTES = {"address", "settings", "config/edit", "publish", "publish/disable"}
 
 BUSY_DEPLOY_WARNING = "Une tache est deja en cours pour cette app."
+
+# Scripts only from NoDock's own /static files (no inline script, no eval): an injected <script> does not
+# run. Inline style attributes stay allowed, the templates use them for layout.
+CONTENT_SECURITY_POLICY = "; ".join(
+    (
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "connect-src 'self'",
+        "font-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    )
+)
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+HSTS_HEADER = "max-age=31536000"
+
+
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if request.app.state.settings.secure_cookies:
+        # Only when NoDock is served over HTTPS (NODOCK_SECURE_COOKIES): the browser then refuses plain HTTP.
+        response.headers.setdefault("Strict-Transport-Security", HSTS_HEADER)
+    if not request.url.path.startswith("/static/"):
+        # Pages show logs, variables and paths: keep them out of shared or back-button caches.
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 async def coordinate_mutations(request: Request, call_next):

@@ -4,10 +4,17 @@ from urllib.parse import quote_plus
 from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+from nodock import totp
 from nodock.security import (
     MIN_ADMIN_PASSWORD_LENGTH,
     admin_uses_default_password,
+    cancel_totp_setup,
     change_admin_password,
+    confirm_totp_setup,
+    disable_totp,
+    start_totp_setup,
+    totp_enabled,
+    totp_pending_secret,
     get_session,
     redirect,
     rotate_session_key,
@@ -16,6 +23,7 @@ from nodock.security import (
     require_login,
 )
 from nodock.services.env_vars import EnvParseError
+from nodock.services.publishing import all_publications, proxy_status
 from nodock.services.global_env import (
     read_global_env,
     write_global_env,
@@ -29,6 +37,12 @@ from nodock.services.instance_config import (
 from nodock.web.context import WebContext, get_db
 
 
+TOTP_MESSAGES = {
+    "enabled": "Double authentification activee. Les autres sessions ont ete deconnectees.",
+    "disabled": "Double authentification desactivee.",
+}
+
+
 class SettingsRoutes(WebContext):
     async def settings_page(
         self,
@@ -39,6 +53,8 @@ class SettingsRoutes(WebContext):
         global_env_error: str = "",
         password_status: str = "",
         password_error: str = "",
+        totp_status: str = "",
+        totp_error: str = "",
         _: object = Depends(require_login),
         db: AsyncSession = Depends(get_db),
     ):
@@ -47,6 +63,8 @@ class SettingsRoutes(WebContext):
         default_runtime = next((version for version in versions if version.is_default), None)
         nodock_runtime_count = sum(1 for version in versions if version.source == "nodock")
         global_entries = read_global_env(request.app.state.settings)
+        pending_secret = await totp_pending_secret(db)
+        session = get_session(request)
         return self.templates.TemplateResponse(
             request,
             "settings.html",
@@ -68,6 +86,15 @@ class SettingsRoutes(WebContext):
                 password_error=password_error,
                 password_min_length=MIN_ADMIN_PASSWORD_LENGTH,
                 default_admin_password=await admin_uses_default_password(db),
+                totp_enabled=await totp_enabled(db),
+                totp_pending=totp.format_secret(pending_secret) if pending_secret else None,
+                totp_uri=totp.provisioning_uri(pending_secret, session.username if session else "admin")
+                if pending_secret
+                else None,
+                totp_message=TOTP_MESSAGES.get(totp_status),
+                totp_error=totp_error,
+                proxy=proxy_status(request.app.state.settings),
+                publications=all_publications(request.app.state.settings),
             ),
         )
 
@@ -107,8 +134,50 @@ class SettingsRoutes(WebContext):
             return redirect(f"/settings?password_error={quote_plus(str(exc))}#admin-password")
         # Sessions opened with the old password (other browsers, a leaked cookie) stop working;
         # this browser gets a fresh session.
+        return self._renewed_session(request, "/settings?password_status=saved#admin-password")
+
+    async def start_two_factor(
+        self, _: None = Depends(require_csrf), db: AsyncSession = Depends(get_db)
+    ) -> RedirectResponse:
+        await start_totp_setup(db)
+        return redirect("/settings#two-factor")
+
+    async def cancel_two_factor(
+        self, _: None = Depends(require_csrf), db: AsyncSession = Depends(get_db)
+    ) -> RedirectResponse:
+        await cancel_totp_setup(db)
+        return redirect("/settings#two-factor")
+
+    async def confirm_two_factor(
+        self,
+        request: Request,
+        _: None = Depends(require_csrf),
+        db: AsyncSession = Depends(get_db),
+    ) -> RedirectResponse:
+        form = await request.form()
+        try:
+            await confirm_totp_setup(db, str(form.get("code") or ""))
+        except ValueError as exc:
+            return redirect(f"/settings?totp_error={quote_plus(str(exc))}#two-factor")
+        # Sessions opened before the 2FA (a leaked cookie) stop working; this browser keeps a fresh one.
+        return self._renewed_session(request, "/settings?totp_status=enabled#two-factor")
+
+    async def disable_two_factor(
+        self,
+        request: Request,
+        _: None = Depends(require_csrf),
+        db: AsyncSession = Depends(get_db),
+    ) -> RedirectResponse:
+        form = await request.form()
+        try:
+            await disable_totp(db, str(form.get("current_password") or ""), str(form.get("code") or ""))
+        except ValueError as exc:
+            return redirect(f"/settings?totp_error={quote_plus(str(exc))}#two-factor")
+        return redirect("/settings?totp_status=disabled#two-factor")
+
+    def _renewed_session(self, request: Request, location: str) -> RedirectResponse:
         rotate_session_key(request.app.state.settings)
-        response = redirect("/settings?password_status=saved#admin-password")
+        response = redirect(location)
         session = get_session(request)
         if session is not None:
             set_session_cookie(response, session.username, request.app.state.settings)
@@ -147,4 +216,8 @@ ROUTES = (
     ('/settings/instance', 'update_instance_settings', {'methods': ['POST']}),
     ('/settings/password', 'update_admin_password', {'methods': ['POST']}),
     ('/settings/global-env', 'update_global_env', {'methods': ['POST']}),
+    ('/settings/2fa/start', 'start_two_factor', {'methods': ['POST']}),
+    ('/settings/2fa/cancel', 'cancel_two_factor', {'methods': ['POST']}),
+    ('/settings/2fa/confirm', 'confirm_two_factor', {'methods': ['POST']}),
+    ('/settings/2fa/disable', 'disable_two_factor', {'methods': ['POST']}),
 )

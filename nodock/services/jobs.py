@@ -47,6 +47,8 @@ class JobRunner:
         self._tasks: set[asyncio.Task[None]] = set()
         self._tasks_by_job: dict[int, asyncio.Task[None]] = {}
         self._app_locks: dict[int, asyncio.Lock] = {}
+        # Called after every job that ran, whatever its outcome (e.g. rebuild the publication list).
+        self.after_job: list[Callable[[], None]] = []
 
     async def mark_interrupted_jobs(self) -> None:
         from nodock.services.pm2 import PM2Error, aggregate_process_status, read_process_statuses
@@ -131,7 +133,14 @@ class JobRunner:
                     append_log(log_path, "Job annule avant execution.\n")
                     return
                 started = True
-                await self._execute(job_id, log_path, work)
+                try:
+                    await self._execute(job_id, log_path, work)
+                finally:
+                    for hook in self.after_job:
+                        try:
+                            hook()
+                        except Exception as exc:  # a hook must never change the job outcome
+                            append_log(log_path, f"Action apres la tache impossible: {exc}\n")
             finally:
                 if lock is not None:
                     lock.release()

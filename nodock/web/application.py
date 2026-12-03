@@ -19,11 +19,12 @@ from nodock.services.deploy import DeployService
 from nodock.services.deploy_plan import DeployPlanService
 from nodock.services.jobs import JobRunner
 from nodock.services.ports import PortAllocator
+from nodock.services.publishing import safe_sync_proxy_spec
 from nodock.services.runtime_usage import RuntimeCoordinator
 from nodock.services.runtimes import scan_python_versions
 from nodock.services.node_runtimes import scan_node_versions
 from nodock.web.labels import UI_LABELS, change_chip_info, duration, exit_code_label, filesize, isotime, localtime, status_label
-from nodock.web.middleware import coordinate_mutations
+from nodock.web.middleware import coordinate_mutations, security_headers
 from nodock.web.routes import ROUTE_GROUPS, WebRoutes
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.engine = engine
         app.state.session_factory = session_factory
         job_runner = JobRunner(instance_settings, session_factory)
+        # Deploys, restores and deletes change ports or remove apps: the published list follows.
+        job_runner.after_job.append(lambda: safe_sync_proxy_spec(instance_settings))
         app.state.job_runner = job_runner
         app.state.port_allocator = PortAllocator(instance_settings, session_factory)
         app.state.runtime_coordinator = RuntimeCoordinator(instance_settings)
@@ -69,6 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             except Exception:
                 logger.exception("Reprise des deploys interrompus impossible au demarrage")
             # Read the desired states before any status sync can overwrite the last known ones.
+            safe_sync_proxy_spec(instance_settings)
             candidates = await collect_resume_candidates(instance_settings, session_factory)
             await job_runner.mark_interrupted_jobs()
             await job_runner.cleanup_old_jobs(days=7)
@@ -84,13 +88,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await job_runner.shutdown()
             await engine.dispose()
 
-    app = FastAPI(title="Nodock", version=__version__, lifespan=lifespan)
+    # No /docs, /redoc or /openapi.json: they would publish the route map without a login.
+    app = FastAPI(
+        title="Nodock", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
+    )
     app.state.settings = instance_settings
     package_root = Path(__file__).resolve().parents[1]
     app.state.templates = _templates(package_root / "templates")
     routes = WebRoutes(app)
     app.state.routes = routes
     app.middleware("http")(coordinate_mutations)
+    # Registered last so it wraps every response, error pages included.
+    app.middleware("http")(security_headers)
     app.mount("/static", StaticFiles(directory=str(package_root / "static")), name="static")
     for group in ROUTE_GROUPS:
         router = APIRouter()

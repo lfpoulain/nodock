@@ -2,6 +2,34 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
+## [1.6.0] — 2026-12-03
+
+Prêt pour un VPS, géré à distance, avec des apps publiées en HTTPS.
+
+- **Onglet Publication** : une app passe en ligne sur son nom de domaine en HTTPS (Caddy,
+  Let's Encrypt), avec vérification DNS avant de publier, état du certificat, liste d'IP
+  autorisées et mot de passe facultatifs, journal des visites et page « indisponible » quand
+  l'app est arrêtée. La publication suit les deploys et disparaît avec l'app. Vue d'ensemble
+  dans Paramètres.
+- La configuration de Caddy est écrite par une unité root (`nodock-proxy`) qui revalide la
+  liste préparée par NoDock : NoDock et ses apps n'ont aucun droit sur Caddy.
+- `NODOCK_PROXY=1` : publier les apps en gardant NoDock privé (VPN). Caddy vient de son dépôt
+  officiel (2.8 ou plus récent).
+- **Mode VPS dans l'installateur** : `NODOCK_DOMAIN=nodock.example.com` fait écouter NoDock
+  sur `127.0.0.1`, installe Caddy (HTTPS Let's Encrypt), active les cookies `Secure` et un
+  pare-feu ufw (SSH, 80, 443). `NODOCK_ALLOWED_IPS` restreint l'accès à des IP.
+- **Double authentification (TOTP)** dans Paramètres, compatible avec toute application
+  d'authentification ; chaque code ne sert qu'une fois. L'activer déconnecte les autres
+  sessions.
+- **Commandes de secours** sur le serveur : `nodock disable-2fa` et `nodock reset-password`.
+- **En-têtes de sécurité** : Content-Security-Policy sans script inline, anti-framing,
+  `nosniff`, HSTS en HTTPS, pages non mises en cache. `/docs` et `/openapi.json` ne sont plus
+  publiés.
+- **Bac à sable systemd** pour `nodock` et `nodock-pm2` (`NoNewPrivileges`,
+  `ProtectSystem=full`, `PrivateTmp`, aucune capability) ; `NODOCK_HARDEN=0` le retire.
+- Derrière un reverse proxy local, la limite de connexions compte la vraie adresse du client
+  (`NODOCK_TRUSTED_PROXIES`).
+
 ## [1.5.0] — 2026-10-26
 
 - **nodock.yml du dépôt modifié** : quand les nouveaux commits changent le `nodock.yml` du

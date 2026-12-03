@@ -125,7 +125,7 @@
   {% include "_flash.html" %}
 
   <nav class="tabs" id="detail-tabs" aria-label="Sections de l'app">
-    {% for key, label in [('overview', 'Apercu'), ('config', 'Configuration'), ('variables', 'Variables'), ('files', 'Fichiers'), ('backups', 'Sauvegardes')] %}
+    {% for key, label in [('overview', 'Apercu'), ('config', 'Configuration'), ('variables', 'Variables'), ('files', 'Fichiers'), ('backups', 'Sauvegardes'), ('publish', 'Publication')] %}
     <a class="tab{% if active_tab == key %} active{% endif %}" href="/apps/{{ app.name }}?tab={{ key }}"{% if active_tab == key %} aria-current="page"{% endif %}>{{ icon(key, 15) }}{{ label }}{% if (key == 'config' and config_dot) or (key == 'variables' and variables_dot) %}<span class="tab-dot" title="modifications en attente"></span>{% endif %}</a>
     {% endfor %}
   </nav>

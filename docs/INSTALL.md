@@ -90,7 +90,8 @@ PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 | `NODOCK_APP_URL_TEMPLATE` | vide | Liens des apps, ex. `https://{subdomain}.example.com` |
 | `NODOCK_APP_HOST` | vide | IP ou hôte des liens directs IP:port |
 | `NODOCK_PM2` | `pm2` | Binaire PM2 |
-| `NODOCK_SECURE_COOKIES` | `false` | `true` derrière HTTPS |
+| `NODOCK_SECURE_COOKIES` | `false` | `true` derrière HTTPS (active aussi HSTS) |
+| `NODOCK_TRUSTED_PROXIES` | `127.0.0.1` | Reverse proxies dont `X-Forwarded-For` est cru (limite de connexions par vraie adresse) |
 | `NODOCK_SNAPSHOT_PREDEPLOY_RETENTION` | `5` | Sauvegardes automatiques gardées par app |
 | `NODOCK_GITHUB_TOKEN` | vide | Jeton GitHub pour l'API (versions aqua, runtimes) |
 
@@ -176,18 +177,142 @@ Les sauvegardes de chaque app sont dans `apps/<app>/snapshots/`.
 
 ## Accès réseau et sécurité
 
-- N'expose pas NoDock directement sur Internet : passe par un VPN, un tunnel privé ou un
-  reverse proxy protégé. `NODOCK_HOST=127.0.0.1` limite l'accès à la machine locale.
-- NoDock ne configure pas de reverse proxy : utilise Caddy, Nginx ou Nginx Proxy Manager
-  vers le port de chaque app.
+- Sur un réseau local, l'installation par défaut écoute sur `0.0.0.0:8080` en HTTP.
+  `NODOCK_HOST=127.0.0.1` limite l'accès à la machine locale.
+- Pour un serveur joignable depuis Internet (VPS), utilise une des options ci-dessous :
+  jamais le port 8080 en HTTP ouvert sur Internet.
 - Les apps ne reçoivent jamais l'environnement de NoDock (mot de passe, clés, jetons) :
   seulement leurs propres variables et les variables `NODOCK_APP_*`.
+
+## Déployer sur un VPS
+
+Deux façons de gérer NoDock à distance. Choisis-en une.
+
+### Option A — VPN (le plus sûr)
+
+NoDock n'est joignable que par ton réseau privé : rien n'est exposé sur Internet.
+Avec [Tailscale](https://tailscale.com) (ou WireGuard) installé sur le VPS et sur tes
+appareils :
+
+```bash
+sudo env NODOCK_HOST=100.x.y.z bash scripts/install.sh   # l'IP Tailscale du VPS
+```
+
+Puis ouvre `http://100.x.y.z:8080` depuis un appareil du tailnet, et ferme le reste avec le
+pare-feu (`sudo ufw allow OpenSSH && sudo ufw enable`). Le trafic est chiffré par le VPN.
+
+### Option B — HTTPS public avec un nom de domaine
+
+1. Crée un enregistrement DNS `A` (et `AAAA` si IPv6) `nodock.example.com` → IP du VPS.
+2. Lance l'installateur avec le domaine :
+
+   ```bash
+   sudo env NODOCK_DOMAIN=nodock.example.com bash scripts/install.sh
+   ```
+
+   L'installateur alors :
+   - fait écouter NoDock sur `127.0.0.1` seulement, avec des cookies `Secure` et HSTS ;
+   - installe **Caddy**, qui obtient un certificat Let's Encrypt et sert
+     `https://nodock.example.com` (fichier `/etc/caddy/nodock.caddy`, importé par
+     `/etc/caddy/Caddyfile`) ;
+   - active le pare-feu **ufw** : seuls SSH (ports lus dans la config de `sshd`), 80 et 443
+     restent ouverts. Le port 8080 et les ports des apps (18000-18999) sont fermés depuis
+     l'extérieur.
+3. Connecte-toi, puis **Paramètres → Double authentification → Activer** : ajoute la clé
+   dans Aegis, 2FAS, Google Authenticator, Bitwarden… À chaque connexion, NoDock demande
+   ensuite le mot de passe puis un code à 6 chiffres.
+
+Options de l'installateur en mode VPS :
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `NODOCK_DOMAIN` | vide | Active le mode VPS (Caddy + HTTPS + écoute locale) et la publication des apps |
+| `NODOCK_PROXY` | `1` avec un domaine | `1` sans domaine : publication des apps seulement (NoDock reste privé) |
+| `NODOCK_PUBLIC_IPS` | vide | IP publiques du serveur pour la vérification DNS (serveur derrière un NAT) |
+| `NODOCK_ALLOWED_IPS` | vide | N'accepte que ces IP/plages, ex. `"203.0.113.4 2001:db8::/32"` |
+| `NODOCK_FIREWALL` | `1` avec un domaine | `0` pour ne pas toucher au pare-feu |
+| `NODOCK_HARDEN` | `1` | `0` pour retirer le bac à sable systemd des services |
+
+Une installation existante passe en mode VPS en relançant l'installateur avec
+`NODOCK_DOMAIN` (et les mêmes `NODOCK_HOME`, `NODOCK_USER`… qu'avant) : `NODOCK_HOST` et
+`NODOCK_SECURE_COOKIES` sont mis à jour dans `nodock.env`.
+
+### Publier les apps sur Internet
+
+En mode VPS, chaque app a un onglet **Publication** : un nom de domaine, et l'app est en ligne
+en HTTPS (certificat Let's Encrypt obtenu par Caddy), sans toucher à un fichier de config.
+
+- **Vérification DNS** avant de publier : NoDock vérifie que le domaine pointe vers ce serveur
+  (sinon Let's Encrypt échoue). Derrière un NAT, indique l'IP publique avec
+  `NODOCK_PUBLIC_IPS`, ou coche « publier quand même ».
+- **Certificat** : l'onglet affiche l'état HTTPS (en attente, valide, jours restants).
+- **Protection** facultative par app : liste d'IP autorisées et/ou mot de passe (le navigateur
+  le demande ; seule une empreinte bcrypt est gardée).
+- **Visites** : les 100 dernières requêtes (heure, IP, URL, statut, durée).
+- **App arrêtée** : les visiteurs voient une page « service momentanément indisponible ».
+- **Suppression** : une app supprimée disparaît de Caddy. **Retirer d'Internet** la dépublie
+  en gardant ses réglages.
+
+Une publication s'applique tout de suite et suit les deploys (le port déployé). La liste de
+toutes les apps publiées est dans **Paramètres → Publication des apps sur Internet**.
+
+Pour publier les apps sans exposer NoDock lui-même (NoDock par Tailscale, apps publiques) :
+
+```bash
+sudo env NODOCK_PROXY=1 NODOCK_HOST=100.x.y.z bash scripts/install.sh
+```
+
+**Sécurité** : les apps tournent avec le même utilisateur que NoDock, donc NoDock ne reçoit
+aucun droit sur Caddy. Il écrit seulement une liste (`NODOCK_HOME/config/proxy/sites.json` :
+domaines, port, IP, empreinte). L'unité root `nodock-proxy.path` la relit avec
+`/usr/local/lib/nodock/proxy-apply.py` (copie appartenant à root), refuse tout ce qui n'est pas
+un domaine vers un port local (jamais le domaine de NoDock, ni le port de NoDock ou l'API admin
+de Caddy), écrit `/etc/caddy/nodock-apps.caddy`, le fait valider par Caddy puis recharge Caddy.
+En cas de refus, la configuration précédente reste en place et l'erreur s'affiche dans NoDock.
+
+Diagnostic : `systemctl status nodock-proxy.path nodock-proxy caddy`,
+`cat /var/lib/nodock-proxy/status.json`, journaux d'accès dans `/var/log/caddy/nodock/`.
+
+Pour un port brut sans Caddy : `sudo ufw allow 18001/tcp`.
+
+### Bac à sable systemd
+
+Par défaut (`NODOCK_HARDEN=1`), `nodock` et `nodock-pm2` tournent avec `NoNewPrivileges`,
+`ProtectSystem=full`, `PrivateTmp`, sans aucune capability, et `ProtectHome` quand
+`NODOCK_HOME` n'est pas sous `/home`. Une app ne peut donc ni utiliser `sudo`, ni écrire dans
+`/usr` ou `/etc`. Si une app en a vraiment besoin, réinstalle avec `NODOCK_HARDEN=0`.
+
+### Secours : 2FA ou mot de passe perdu
+
+Sur le serveur, en SSH (adapte l'utilisateur, `NODOCK_HOME` et le venv à ton installation) :
+
+```bash
+# Téléphone perdu : désactive la double authentification
+sudo -u nodock env NODOCK_HOME=/opt/nodock /opt/nodock/venv/bin/nodock disable-2fa
+
+# Mot de passe oublié : en saisir un nouveau
+sudo -u nodock env NODOCK_HOME=/opt/nodock /opt/nodock/venv/bin/nodock reset-password
+```
+
+Les deux commandes déconnectent toutes les sessions ouvertes.
+
+### Bonnes pratiques
+
+- SSH par clé uniquement (`PasswordAuthentication no`), et `unattended-upgrades` pour les
+  mises à jour de sécurité de Debian/Ubuntu.
+- Le mot de passe initial reste dans `/etc/nodock/nodock.env` (lisible par root seulement) ;
+  il ne sert qu'au premier démarrage : change-le dans **Paramètres**.
+- Ne déploie que du code de confiance : une app tourne avec l'utilisateur NoDock et peut lire
+  les autres apps (voir [SECURITY.md](../SECURITY.md)).
 
 ## Désinstallation
 
 ```bash
 sudo systemctl disable --now nodock nodock-pm2
 sudo rm -f /etc/systemd/system/nodock.service /etc/systemd/system/nodock-pm2.service /etc/logrotate.d/nodock
+sudo systemctl disable --now nodock-proxy.path
+sudo rm -f /etc/systemd/system/nodock-proxy.* /usr/local/lib/nodock/proxy-apply.py /etc/nodock/proxy.conf
+sudo rm -f /etc/caddy/nodock.caddy /etc/caddy/nodock-apps.caddy   # retire aussi les lignes import du Caddyfile
 sudo systemctl daemon-reload
 ```
 
