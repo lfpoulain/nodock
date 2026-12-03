@@ -19,6 +19,7 @@ from nodock.services.deploy import DeployService
 from nodock.services.deploy_plan import DeployPlanService
 from nodock.services.jobs import JobRunner
 from nodock.services.ports import PortAllocator
+from nodock.services import github_app
 from nodock.services.publishing import safe_sync_proxy_spec
 from nodock.services.runtime_usage import RuntimeCoordinator
 from nodock.services.runtimes import scan_python_versions
@@ -93,6 +94,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="Nodock", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.state.settings = instance_settings
+    github_app.configure(instance_settings)  # Git commands read private repositories through it
     package_root = Path(__file__).resolve().parents[1]
     app.state.templates = _templates(package_root / "templates")
     routes = WebRoutes(app)

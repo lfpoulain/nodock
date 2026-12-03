@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Connexion a GitHub - NoDock{% endblock %}
+{% block crumbs %}<span class="here">GitHub</span>{% endblock %}
+{% block content %}
+<div class="page-wide">
+  <form class="card" method="post" action="{{ action }}" id="github-manifest-form" style="max-width:640px">
+    <input type="hidden" name="manifest" value="{{ manifest }}">
+    <div class="card-h"><h3>Connexion a GitHub</h3></div>
+    <div class="card-b form-section">
+      <p class="muted" style="margin:0">GitHub va creer une app privee NoDock sur ton compte, avec un acces en lecture seule au contenu des depots que tu choisiras a l'etape suivante.</p>
+      <div class="btn-row" style="justify-content:flex-end">
+        <a class="btn btn-ghost" href="/settings#github">Annuler</a>
+        <button class="btn btn-primary" type="submit">Continuer sur GitHub</button>
+      </div>
+    </div>
+  </form>
+</div>
+<script src="/static/js/github-connect.js?v={{ asset_version }}"></script>
+{% endblock %}

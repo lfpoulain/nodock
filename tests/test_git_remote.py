@@ -94,13 +94,17 @@ class GitInputValidationTests(unittest.TestCase):
     def test_git_commands_use_double_dash_and_safe_protocols(self) -> None:
         calls: list[list[str]] = []
 
-        async def fake_run(args, *, timeout, message):
+        calls_auth: list[str | None] = []
+
+        async def fake_run(args, *, timeout, message, auth_url=None):
             calls.append(list(args))
+            calls_auth.append(auth_url)
             return 0, b"ref: refs/heads/main\tHEAD\nabc\trefs/heads/main\n", b""
 
         with patch.object(git_remote, "_run_git", side_effect=fake_run):
             asyncio.run(inspect_git_branches("https://host/acme/demo.git"))
         self.assertEqual(calls[0][:4], ["ls-remote", "--symref", "--", "https://host/acme/demo.git"])
+        self.assertEqual(calls_auth[0], "https://host/acme/demo.git")  # GitHub credentials apply per remote
         self.assertEqual(git_remote.GIT_SAFE_ARGS, ("-c", "protocol.ext.allow=never"))
         self.assertEqual(git_remote.git_env()["GIT_TERMINAL_PROMPT"], "0")
 

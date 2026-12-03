@@ -107,6 +107,7 @@ apt-get install -y \
   logrotate \
   nodejs \
   npm \
+  openssl \
   python3 \
   python3-pip \
   python3-venv \

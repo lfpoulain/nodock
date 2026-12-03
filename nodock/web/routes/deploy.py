@@ -257,7 +257,10 @@ class DeployRoutes(WebContext):
         }
         deployed_commit = deployed.get("commit_hash") if deployed else None
         if deployed_commit and deployed_commit != frozen.commit_hash:
-            history = await commits_between(frozen.checkout, deployed_commit, frozen.commit_hash, branch=plan["branch"])
+            history = await commits_between(
+                frozen.checkout, deployed_commit, frozen.commit_hash, branch=plan["branch"],
+                auth_url=frozen.config.source_url,
+            )
             plan.update(
                 commits=history["commits"], commits_count=history["count"], commits_more=history["more"],
                 shallow=history["shallow"], history_rewritten=history["rewritten"],

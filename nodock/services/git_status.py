@@ -52,7 +52,9 @@ async def check_remote_head(source_url: str | None, branch: str | None, *, timeo
         args = ["ls-remote", "--refs", "--", url, f"refs/heads/{clean}"]
     else:
         args = ["ls-remote", "--symref", "--", url, "HEAD"]
-    code, stdout, stderr = await _run_git(args, timeout=timeout, message="la lecture du depot Git distant")
+    code, stdout, stderr = await _run_git(
+        args, timeout=timeout, message="la lecture du depot Git distant", auth_url=url
+    )
     if code != 0:
         raise GitRemoteError(redact_text(stderr.decode("utf-8", errors="replace").strip()) or "git ls-remote a echoue.")
     resolved = clean
@@ -131,14 +133,16 @@ class GitStatusCache:
             return head
 
 
-async def _git(checkout: Path, *args: str, timeout: float = 15.0) -> tuple[int, str]:
-    code, stdout, _ = await _run_git(["-C", str(checkout), *args], timeout=timeout, message="la lecture de l'historique Git")
+async def _git(checkout: Path, *args: str, timeout: float = 15.0, auth_url: str | None = None) -> tuple[int, str]:
+    code, stdout, _ = await _run_git(
+        ["-C", str(checkout), *args], timeout=timeout, message="la lecture de l'historique Git", auth_url=auth_url
+    )
     return code, stdout.decode("utf-8", errors="replace")
 
 
 async def commits_between(
     checkout: Path, deployed: str | None, target: str, *, branch: str,
-    deepen: int = DEEPEN_COMMITS, limit: int = MAX_LISTED_COMMITS,
+    deepen: int = DEEPEN_COMMITS, limit: int = MAX_LISTED_COMMITS, auth_url: str | None = None,
 ) -> dict[str, object]:
     """Commits that `target` adds on top of `deployed` in a plan checkout.
 
@@ -154,7 +158,7 @@ async def commits_between(
             # The plan clone has depth 1: fetch a little more history of the branch, best effort.
             await _git(
                 checkout, "fetch", "--quiet", f"--deepen={deepen}", "--no-tags", "--", "origin", f"refs/heads/{branch}",
-                timeout=DEEPEN_TIMEOUT,
+                timeout=DEEPEN_TIMEOUT, auth_url=auth_url,
             )
         if (await _git(checkout, "cat-file", "-e", f"{deployed}^{{commit}}"))[0] != 0:
             _, shallow = await _git(checkout, "rev-parse", "--is-shallow-repository")
@@ -205,7 +209,7 @@ async def remote_updates(source_url: str | None, branch: str | None, deployed: s
         if code == 0:
             code, _ = await _git(
                 repo, "fetch", "--quiet", "--depth=1", "--no-tags", "--", "origin", f"refs/heads/{clean}",
-                timeout=DEEPEN_TIMEOUT,
+                timeout=DEEPEN_TIMEOUT, auth_url=url,
             )
         if code != 0:
             raise GitRemoteError("Lecture du depot Git impossible.")
@@ -213,7 +217,7 @@ async def remote_updates(source_url: str | None, branch: str | None, deployed: s
         target = valid_commit(head.strip())
         if not target:
             raise GitRemoteError("Commit Git distant invalide.")
-        history = await commits_between(repo, deployed, target, branch=clean)
+        history = await commits_between(repo, deployed, target, branch=clean, auth_url=url)
         # Whether these commits touch the repository nodock.yml (the deploy keeps the local one: worth a look).
         history["config_changed"] = False
         if history["count"] and not history["rewritten"]:

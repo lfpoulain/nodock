@@ -14,6 +14,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse, urlunparse
 from urllib.request import Request, urlopen
 
+from nodock.services import github_app
 from nodock.services.jobs import redact_text
 
 UNREADABLE_MESSAGE = "Lecture distante impossible (depot prive ou SSH) : la detection se fera au premier deploy"
@@ -133,7 +134,13 @@ async def validate_branch(value: str | None) -> str:
     return branch
 
 
-async def _run_git(args: list[str], *, timeout: float, message: str) -> tuple[int, bytes, bytes]:
+async def _run_git(
+    args: list[str], *, timeout: float, message: str, auth_url: str | None = None
+) -> tuple[int, bytes, bytes]:
+    """Run git in a neutral directory. `auth_url`: the remote it talks to (GitHub credentials, if connected)."""
+    env = git_env()
+    if auth_url:
+        env.update(await github_app.git_auth_env(auth_url))
     try:
         process = await asyncio.create_subprocess_exec(
             "git",
@@ -142,7 +149,7 @@ async def _run_git(args: list[str], *, timeout: float, message: str) -> tuple[in
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            env=git_env(),
+            env=env,
             # Neutral directory: the NoDock process may run inside a repository whose config must not apply.
             cwd=tempfile.gettempdir(),
         )
@@ -163,6 +170,7 @@ async def inspect_git_branches(source_url: str, timeout: float = 20.0) -> GitBra
         ["ls-remote", "--symref", "--", source_url, "HEAD", "refs/heads/*"],
         timeout=timeout,
         message="la detection des branches Git",
+        auth_url=source_url,
     )
     output = stdout.decode("utf-8", errors="replace")
     error = redact_text(stderr.decode("utf-8", errors="replace").strip())
@@ -229,6 +237,8 @@ async def inspect_remote_repo(
         return cached[1]
 
     transport = remote_transport(source_url)
+    if transport == "other" and await github_app.covered_repo(source_url):
+        transport = "http"  # git@github.com: URL of a connected repository: read through the API
     files: dict[str, str] = {}
     blocked = False
     if transport != "other":
@@ -292,6 +302,11 @@ async def read_remote_text_file(
     clean_path = path.strip().lstrip("/")
     if not clean_path or ".." in clean_path.split("/") or clean_path.startswith("-"):
         raise FileNotFoundError(path)
+
+    # Private repository of the connected GitHub account (raises FileNotFoundError when absent).
+    content = await github_app.read_file(source_url, branch, clean_path)
+    if content is not None:
+        return content
 
     blocked = False
     for _filename, raw_url in _remote_raw_candidates(source_url, branch, clean_path):

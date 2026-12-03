@@ -18,6 +18,7 @@ from nodock.services.app_config import AppConfig, app_config_to_yaml, parse_app_
 from nodock.services.detection import detect_runtime, python_command_with_port
 from nodock.services.file_io import atomic_write_text, run_file_operation
 from nodock.services.deployed_state import valid_commit
+from nodock.services import github_app
 from nodock.services.git_remote import GIT_SAFE_ARGS, git_env, resolve_branch, validate_git_url
 from nodock.services.jobs import run_command
 from nodock.services.paths import app_root, ensure_inside
@@ -102,7 +103,7 @@ class DeployPlanService:
                     "git", *GIT_SAFE_ARGS, "-C", str(checkout), "fetch", "--depth=1", "--no-tags", "--",
                     "origin", f"refs/heads/{branch}",
                 ],
-                log_path=log_path, env=git_env(), timeout=120,
+                log_path=log_path, env={**git_env(), **await github_app.git_auth_env(source_url)}, timeout=120,
             )
             commit = valid_commit((await run_command(
                 args=["git", "-C", str(checkout), "rev-parse", "--verify", "FETCH_HEAD"],

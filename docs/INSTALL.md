@@ -276,6 +276,18 @@ Diagnostic : `systemctl status nodock-proxy.path nodock-proxy caddy`,
 
 Pour un port brut sans Caddy : `sudo ufw allow 18001/tcp`.
 
+### Dépôts privés GitHub
+
+**Paramètres → GitHub** connecte une app GitHub privée (voir [GUIDE.md](GUIDE.md#dépôts-privés-github)).
+Sa clé privée est dans `NODOCK_HOME/data/github/` (lisible par l'utilisateur NoDock seulement).
+Les jetons demandés à GitHub sont limités aux dépôts choisis, en lecture seule, et valables une
+heure ; Git les reçoit par variables d'environnement, jamais dans une URL, une commande ou un log.
+Il faut `openssl` sur le serveur (installé par l'installateur).
+
+Autre possibilité, pour GitLab, Gitea ou un autre hébergeur : une clé SSH de déploiement pour
+l'utilisateur NoDock (`sudo -u nodock ssh-keygen -t ed25519`, puis ajoute la clé publique
+`/opt/nodock/.ssh/id_ed25519.pub` au dépôt) et une URL `git@...`.
+
 ### Bac à sable systemd
 
 Par défaut (`NODOCK_HARDEN=1`), `nodock` et `nodock-pm2` tournent avec `NoNewPrivileges`,

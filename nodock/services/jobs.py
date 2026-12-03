@@ -34,6 +34,8 @@ SECRET_ASSIGNMENT_RE = re.compile(
     r"(?i)(\b[\w.-]*(?:password|passwd|pwd|token|secret|api[_-]?key|access[_-]?(?:key|token)|auth)[\w.-]*\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|[^\s&]+)"
 )
 URL_CREDENTIALS_RE = re.compile(r"(?i)(https?://)([^/@\s]+@)")
+# GitHub tokens: installation (ghs_), personal (ghp_, github_pat_), OAuth (gho_, ghu_, ghr_).
+GITHUB_TOKEN_RE = re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})")
 # CSI (colors, cursor moves), OSC (titles, hyperlinks) and the remaining two-byte escapes.
 ANSI_ESCAPE_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])")
 # A bare carriage return redraws the line (progress bars): keep only the final state.
@@ -279,6 +281,7 @@ def clean_terminal_output(text: str) -> str:
 
 
 def redact_text(text: str) -> str:
+    text = GITHUB_TOKEN_RE.sub("<redacted>", text)
     text = URL_CREDENTIALS_RE.sub(r"\1<redacted>@", text)
     return SECRET_ASSIGNMENT_RE.sub(lambda match: f"{match.group(1)}<redacted>", text)
 

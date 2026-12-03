@@ -20,4 +20,24 @@
 
   globalRows.querySelectorAll('.global-env-row').forEach(bindGlobalRow);
   addGlobalRow.addEventListener('click', addGlobalEnvRow);
+
+  // GitHub card: the repositories the NoDock app may read.
+  const github = document.querySelector('[data-github-repos]');
+  const list = github && github.querySelector('[data-github-repo-list]');
+  if (list) {
+    fetch(github.dataset.githubRepos)
+      .then((response) => response.json())
+      .then((data) => {
+        if (data.error) { list.textContent = data.error; return; }
+        const repos = data.repositories || [];
+        if (!repos.length) { list.textContent = 'aucun : choisis-en sur GitHub'; return; }
+        list.replaceChildren(...repos.map((repo, index) => {
+          const item = document.createElement('span');
+          item.className = 'mono';
+          item.textContent = repo.full_name + (repo.private ? ' (prive)' : '') + (index < repos.length - 1 ? ', ' : '');
+          return item;
+        }));
+      })
+      .catch(() => { list.textContent = 'GitHub injoignable pour le moment.'; });
+  }
 })();

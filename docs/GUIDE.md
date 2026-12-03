@@ -204,6 +204,25 @@ Dans **Paramètres > Ouverture des apps**, indique un template comme
 choisit son sous-domaine dans **Nom et adresse**. NoDock ne configure ni DNS ni reverse
 proxy : il génère les liens **Ouvrir** et **IP:port**.
 
+## Dépôts privés GitHub
+
+**Paramètres → GitHub → Connecter GitHub** :
+
+1. GitHub crée une app privée « NoDock » sur ton compte (ou une organisation dont tu es
+   administrateur) : un clic pour confirmer.
+2. Tu choisis les dépôts qu'elle peut lire (tous, ou une sélection).
+3. De retour dans NoDock, ces dépôts se déploient comme des dépôts publics : colle leur URL
+   `https://github.com/...` (ou `git@github.com:...`), ou choisis-les dans la liste de
+   **Nouvelle app**.
+
+NoDock n'a qu'un accès en **lecture seule au contenu** des dépôts choisis, avec des jetons
+valables une heure. **Choisir les dépôts sur GitHub** change la sélection ;
+**Déconnecter** efface la clé de l'app sur le serveur (supprime aussi l'app dans GitHub →
+Settings → Developer settings → GitHub Apps).
+
+Le retour depuis GitHub passe par ton navigateur : ça marche aussi sur un réseau local ou
+derrière un VPN, sans exposer NoDock.
+
 ## Publication sur Internet
 
 Sur un serveur installé en mode VPS (`NODOCK_DOMAIN` ou `NODOCK_PROXY=1`), l'onglet

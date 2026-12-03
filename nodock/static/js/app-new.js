@@ -327,6 +327,32 @@
     if (!urlInput.value.trim()) launchCard.classList.add('hidden');
   });
   urlInput.addEventListener('paste', schedule);
+
+  // Repositories of the connected GitHub account: picking one fills the URL and starts the detection.
+  const githubBox = $('github-repos');
+  const githubSelect = $('github-repo-select');
+  if (githubBox && githubSelect) {
+    fetch(githubBox.dataset.url)
+      .then((response) => response.json())
+      .then((data) => {
+        const repos = data.repositories || [];
+        if (!repos.length) return;
+        for (const repo of repos) {
+          const option = document.createElement('option');
+          option.value = repo.clone_url;
+          option.textContent = repo.full_name + (repo.private ? ' (prive)' : '');
+          githubSelect.append(option);
+        }
+        githubBox.classList.remove('hidden');
+      })
+      .catch(() => {});
+    githubSelect.addEventListener('change', () => {
+      if (!githubSelect.value) return;
+      urlInput.value = githubSelect.value;
+      urlInput.dispatchEvent(new Event('input'));
+      schedule();
+    });
+  }
   urlInput.addEventListener('blur', () => { if (urlInput.value.trim() && urlInput.value.trim() !== lastUrl) schedule(); });
   urlInput.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;

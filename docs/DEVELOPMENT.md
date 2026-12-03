@@ -63,6 +63,7 @@ nodock/
 | Outils | `aqua_tools`, `aqua_registry`, `aqua_catalog`, `tool_view`, `tool_suggestions`, `system_tools` |
 | Création | `detection`, `git_remote`, `apps` |
 | Jobs | `jobs` (file d'exécution, verrous par app, `run_command`, environnement assaini) |
+| GitHub | `github_app` (app GitHub privée, jetons d'installation, en-tête `Authorization` passé à Git par `GIT_CONFIG_*` via `git_remote._run_git(auth_url=...)`) |
 | Publication | `publishing` (réglages par app, liste pour Caddy, DNS, certificat, journal d'accès) ; `proxy_apply` est copié en root par l'installateur et ne doit importer que la bibliothèque standard |
 
 ### Règles d'implémentation à respecter

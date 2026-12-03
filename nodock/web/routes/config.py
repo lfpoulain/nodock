@@ -602,7 +602,8 @@ class ConfigRoutes(WebContext):
         """Head commit of the remote branch, "" when it cannot be read quickly."""
         try:
             code, stdout, _ = await _run_git(
-                ["ls-remote", "--", url, f"refs/heads/{branch}"], timeout=8.0, message="la lecture du depot"
+                ["ls-remote", "--", url, f"refs/heads/{branch}"], timeout=8.0, message="la lecture du depot",
+                auth_url=url,
             )
         except (GitRemoteError, asyncio.TimeoutError, OSError):
             return ""

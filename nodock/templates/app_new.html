@@ -44,7 +44,12 @@
             <input class="input mono" id="source-url" name="source_url" placeholder="https://github.com/moi/mon-script.git" value="{{ form.source_url or '' }}" required autofocus autocomplete="off" spellcheck="false">
             <button class="btn btn-sm" id="detect-btn" type="button">Detecter</button>
           </div>
-          <span class="field-hint">Depot public, ou depot prive si Git est deja authentifie sur ce serveur (cle SSH ou jeton).</span>
+          <div class="row gap-2 hidden" id="github-repos" data-url="/api/v1/github/repositories">
+            <select class="input" id="github-repo-select" aria-label="Choisir un depot GitHub" style="flex:1">
+              <option value="">Ou choisis un de tes depots GitHub...</option>
+            </select>
+          </div>
+          <span class="field-hint">Depot public, ou depot prive : connecte GitHub dans <a href="/settings#github">Parametres</a>, ou authentifie Git sur ce serveur (cle SSH).</span>
           <div class="muted" id="detect-status" aria-live="polite">La detection demarre des que l'URL est collee.</div>
         </div>
       </div>

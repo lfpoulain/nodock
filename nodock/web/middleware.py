@@ -31,7 +31,8 @@ CONTENT_SECURITY_POLICY = "; ".join(
         "font-src 'self'",
         "object-src 'none'",
         "base-uri 'none'",
-        "form-action 'self'",
+        # The GitHub connection posts the app manifest to github.com (Parametres > GitHub).
+        "form-action 'self' https://github.com",
         "frame-ancestors 'none'",
     )
 )

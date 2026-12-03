@@ -39,6 +39,12 @@ NoDock deploys and runs code on its host. Keep these assumptions in mind:
   re-validates it (never NoDock's domain or port, never Caddy's admin API, no raw Caddy
   directives) before writing Caddy's configuration, so neither NoDock nor an app can take
   over Caddy.
+- **Private GitHub repositories**: a private GitHub App with read-only access to the contents
+  of the repositories the user chose. Installation tokens last one hour and reach Git through
+  environment variables scoped to that repository's URL, never a URL, a command line or a log
+  (GitHub tokens are also redacted from logs). The app's private key stays in
+  `NODOCK_HOME/data/github/` (mode 600); apps run as the same user and could read it, which
+  gives them read access to those repositories only.
 - **systemd sandbox**: both services run unprivileged with `NoNewPrivileges`,
   `ProtectSystem=full`, `PrivateTmp` and no capabilities (`NODOCK_HARDEN=0` turns it off).
 - **Isolated environment**: apps and their commands never receive NoDock's own environment

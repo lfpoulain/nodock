@@ -23,7 +23,9 @@ from nodock.security import (
     require_login,
 )
 from nodock.services.env_vars import EnvParseError
+from nodock.services import github_app
 from nodock.services.publishing import all_publications, proxy_status
+from nodock.web.routes.github import GITHUB_MESSAGES
 from nodock.services.global_env import (
     read_global_env,
     write_global_env,
@@ -55,6 +57,8 @@ class SettingsRoutes(WebContext):
         password_error: str = "",
         totp_status: str = "",
         totp_error: str = "",
+        github_status: str = "",
+        github_error: str = "",
         _: object = Depends(require_login),
         db: AsyncSession = Depends(get_db),
     ):
@@ -95,6 +99,9 @@ class SettingsRoutes(WebContext):
                 totp_error=totp_error,
                 proxy=proxy_status(request.app.state.settings),
                 publications=all_publications(request.app.state.settings),
+                github=github_app.load_connection(request.app.state.settings),
+                github_message=GITHUB_MESSAGES.get(github_status),
+                github_error=github_error,
             ),
         )
 

@@ -2,8 +2,16 @@
 
 Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [1.7.0] — 2026-12-03
 
+- **Dépôts privés GitHub** : Paramètres → GitHub → **Connecter GitHub** crée une app GitHub
+  privée sur ton compte (ou une organisation) ; tu choisis les dépôts, NoDock les lit en
+  lecture seule avec des jetons d'une heure. Les URL `https://` et `git@github.com:`
+  fonctionnent pour la détection, le récap, les mises à jour et les deploys. **Nouvelle app**
+  propose la liste de tes dépôts.
+- Les jetons ne passent jamais par une URL, une ligne de commande ou un log ; les jetons
+  GitHub sont masqués dans les journaux.
+- L'installateur ajoute `openssl` (signature des demandes de jeton).
 - **Installateur, pare-feu** : une règle SSH déjà présente dans ufw (par exemple limitée à
   l'IP de l'admin) est gardée telle quelle. Avant, le mode VPS ajoutait `allow 22/tcp` par-dessus
   et rouvrait SSH à tout Internet.

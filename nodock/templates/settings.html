@@ -150,6 +150,62 @@
     </div>
   </section>
 
+  <section class="card settings-form" id="github" style="margin-bottom:18px"
+           {% if github and github.installation_id %}data-github-repos="/api/v1/github/repositories"{% endif %}>
+    <div class="card-h" style="flex-wrap:wrap">
+      <h3>GitHub</h3>
+      {% if github and github.installation_id %}
+        <span class="badge badge-success">connecte</span>
+      {% elif github %}
+        <span class="badge badge-draft">a terminer</span>
+      {% else %}
+        <span class="badge badge-stopped">non connecte</span>
+      {% endif %}
+      <span class="sub">depots prives</span>
+    </div>
+    <div class="card-b form-section">
+      {% if github_message %}<div class="form-success">{{ github_message }}</div>{% endif %}
+      {% if github_error %}<div class="form-error">{{ github_error }}</div>{% endif %}
+      {% if github and github.installation_id %}
+        <div class="kv">
+          <div class="k">Compte</div><div class="v mono">{{ github.owner }}</div>
+          <div class="k">App GitHub</div><div class="v"><a href="{{ github.html_url }}" target="_blank" rel="noreferrer">{{ github.slug }}</a></div>
+          <div class="k">Depots accessibles</div><div class="v" data-github-repo-list>chargement...</div>
+        </div>
+        <p class="field-hint">Lecture seule du contenu des depots choisis, avec des jetons valables une heure. Colle l'URL https d'un de ces depots dans <a href="/apps/new">Nouvelle app</a>, ou choisis-le dans la liste.</p>
+        <div class="btn-row" style="justify-content:flex-end">
+          <form method="post" action="/settings/github/disconnect">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-ghost" type="submit">Deconnecter</button>
+          </form>
+          <a class="btn btn-primary" href="{{ github.manage_url }}">Choisir les depots sur GitHub</a>
+        </div>
+      {% elif github %}
+        <p class="field-hint">L'app GitHub {{ github.slug }} est creee mais pas encore installee : choisis les depots qu'elle peut lire.</p>
+        <div class="btn-row" style="justify-content:flex-end">
+          <form method="post" action="/settings/github/disconnect">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-ghost" type="submit">Annuler</button>
+          </form>
+          <a class="btn btn-primary" href="{{ github.install_url }}">Choisir les depots sur GitHub</a>
+        </div>
+      {% else %}
+        <p class="field-hint">Pour deployer des depots prives : NoDock cree une app GitHub privee sur ton compte, tu choisis les depots, et NoDock n'obtient qu'un acces en lecture a leur contenu.</p>
+        <form class="col gap-3" method="post" action="/settings/github/start">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="field">
+            <label class="field-label" for="github-owner">Organisation <span class="muted">(facultatif)</span></label>
+            <input class="input mono" id="github-owner" name="owner" placeholder="vide = ton compte personnel" autocomplete="off">
+            <span class="field-hint">Pour les depots d'une organisation dont tu es administrateur.</span>
+          </div>
+          <div class="btn-row" style="justify-content:flex-end">
+            <button class="btn btn-primary" type="submit">Connecter GitHub</button>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+  </section>
+
   <section class="card" id="publishing" style="margin-bottom:18px">
     <div class="card-h" style="flex-wrap:wrap">
       <h3>Publication des apps sur Internet</h3>
