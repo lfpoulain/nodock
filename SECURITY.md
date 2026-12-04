@@ -59,6 +59,9 @@ NoDock deploys and runs code on its host. Keep these assumptions in mind:
   files (one user per app is the next step).
 - **systemd sandbox**: both services run unprivileged with `NoNewPrivileges`,
   `ProtectSystem=full`, `PrivateTmp` and no capabilities (`NODOCK_HARDEN=0` turns it off).
+  `RestrictSUIDSGID` applies to the apps' services; NoDock itself must mark the app folders
+  setgid to share them with the apps group (the apps run with `NoNewPrivileges`, which ignores
+  setuid/setgid bits).
 - **Isolated environment**: apps and their commands never receive NoDock's own environment
   (admin password, keys, tokens), only their own variables.
 - **Git inputs**: URLs and branches are validated and passed after `--`; the `ext::`

@@ -285,9 +285,14 @@ fi
 PM2_BINARY="$(env_file_value NODOCK_PM2 "$PM2_BINARY")"
 PM2_HOME_DIR="$(env_file_value PM2_HOME "$NODOCK_HOME/.pm2")"
 # Isolated: what NoDock and the apps create in the app folders stays writable by both (group).
+NODOCK_HARDENING="$HARDENING"
 if [[ "$NODOCK_SEPARATE_APPS" == "1" ]]; then
   SERVICE_UMASK=0002
   NODOCK_GROUPS="SupplementaryGroups=$APPS_GROUP"
+  # NoDock marks the app folders setgid so what it writes there (runtime .env, PM2 config) belongs
+  # to the apps group: RestrictSUIDSGID would refuse it. The apps themselves keep it, and run with
+  # NoNewPrivileges, which ignores setuid/setgid bits anyway.
+  NODOCK_HARDENING="$(printf '%s\n' "$HARDENING" | grep -vx 'RestrictSUIDSGID=yes' || true)"
 else
   SERVICE_UMASK=0027
   NODOCK_GROUPS=""
@@ -347,7 +352,7 @@ RestartSec=3
 KillSignal=SIGINT
 TimeoutStopSec=30
 UMask=$SERVICE_UMASK
-$HARDENING
+$NODOCK_HARDENING
 
 [Install]
 WantedBy=multi-user.target

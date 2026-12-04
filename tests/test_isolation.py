@@ -225,5 +225,56 @@ class PrivateFilesTests(unittest.TestCase):
         share_with_apps(replace(self.settings, apps_group=""), self.root)  # no isolation: no-op
 
 
+@unittest.skipUnless(UNIX, "Unix groups")
+class SetgidRefusedTests(unittest.TestCase):
+    """NoDock under systemd RestrictSUIDSGID: setgid is refused, the group access must remain."""
+
+    def setUp(self):
+        import grp
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.group = grp.getgrgid(os.getegid()).gr_name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_share_with_apps_keeps_group_access_when_setgid_is_refused(self):
+        import stat
+
+        folder = self.dir / "current"
+        folder.mkdir()
+        folder.chmod(0o700)
+        (folder / ".env").write_text("X=1")
+        (folder / ".env").chmod(0o600)
+        real_chmod = os.chmod
+
+        def sandboxed_chmod(path, mode, *args, **kwargs):
+            if mode & stat.S_ISGID:
+                raise PermissionError(1, "Operation not permitted")
+            return real_chmod(path, mode, *args, **kwargs)
+
+        settings = replace(get_settings(), apps_group=self.group)
+        with patch("os.chmod", sandboxed_chmod):
+            share_with_apps(settings, folder)
+        self.assertEqual(stat.S_IMODE(folder.stat().st_mode), 0o770)
+        self.assertEqual(stat.S_IMODE((folder / ".env").stat().st_mode), 0o660)
+
+    def test_atomic_write_shares_files_in_an_apps_group_folder_without_setgid(self):
+        import stat
+
+        from nodock.services.file_io import atomic_write_text
+
+        folder = self.dir / "current"
+        folder.mkdir()
+        folder.chmod(0o770)
+        with patch.dict(os.environ, {"NODOCK_APPS_GROUP": self.group}):
+            atomic_write_text(folder / ".env", "X=1\n")
+        self.assertEqual(stat.S_IMODE((folder / ".env").stat().st_mode), 0o660)
+        with patch.dict(os.environ, {"NODOCK_APPS_GROUP": ""}):
+            atomic_write_text(folder / "private.json", "{}")
+        self.assertEqual(stat.S_IMODE((folder / "private.json").stat().st_mode), 0o600)
+
+
 if __name__ == "__main__":
     unittest.main()

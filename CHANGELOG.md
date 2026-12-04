@@ -4,6 +4,13 @@ Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https:/
 
 ## [Non publié]
 
+- **Correction, build avec apps isolées** : le build échouait en `EACCES` sur `.env` (Vite,
+  par exemple). Le service `nodock` tournait avec `RestrictSUIDSGID`, qui l'empêchait de
+  marquer le nouveau `current/` en setgid, et le `.env` d'exécution restait donc privé à
+  NoDock. L'option est retirée du seul service `nodock` quand les apps sont isolées (à
+  réinstaller pour en profiter). En plus, si setgid est refusé, les droits du groupe sont
+  quand même appliqués, et un fichier écrit dans un dossier du groupe des apps est partagé
+  avec lui.
 - **Correction, deploy avec apps isolées** : le point de restauration d'avant deploy (et les
   snapshots manuels) échouait en `Permission denied` dès qu'une app créait des fichiers
   privés (`0600`) dans `data/` ou `current/` : NoDock, qui n'est que dans le groupe des apps,
