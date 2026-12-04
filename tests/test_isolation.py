@@ -92,6 +92,28 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await asyncio.to_thread(jobs.remove_as_app, self.dir / "node_modules"))
         self.assertFalse((self.dir / "node_modules").exists())
 
+    async def test_share_tree_makes_private_app_files_group_readable(self):
+        accounts = self.dir / "data" / "accounts"
+        accounts.mkdir(parents=True)
+        accounts.chmod(0o700)
+        secret = accounts / "library.json"
+        secret.write_text("{}")
+        secret.chmod(0o600)
+        outside = self.dir / "outside.json"
+        outside.write_text("{}")
+        outside.chmod(0o600)
+        (self.dir / "data" / "link.json").symlink_to(outside)
+
+        self.assertTrue(await asyncio.to_thread(jobs.share_tree_with_nodock, self.dir / "data"))
+        self.assertEqual(secret.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(accounts.stat().st_mode & 0o777, 0o750)
+        # A link is not followed: what it points to keeps its mode.
+        self.assertEqual(outside.stat().st_mode & 0o777, 0o600)
+
+    def test_share_tree_needs_the_runner(self):
+        jobs.configure_runner(None)
+        self.assertFalse(jobs.share_tree_with_nodock(self.dir))
+
 
 @unittest.skipUnless(UNIX, "Unix sockets")
 class RunnerFailsClosedTests(unittest.IsolatedAsyncioTestCase):

@@ -26,7 +26,7 @@ from nodock.services.deployed_state import read_deployed_state, record_deployed_
 from nodock.services.detection import python_command_with_port
 from nodock.services.file_io import atomic_write_text, run_file_operation
 from nodock.services.git_updates import app_deployed_commit
-from nodock.services.jobs import append_log, host_env, run_command
+from nodock.services.jobs import append_log, host_env, run_command, runner_enabled, share_tree_with_nodock
 from nodock.services.lifecycle import (
     default_install_command, prepare_release_env, run_lifecycle_command, select_runtime, start_release_processes,
 )
@@ -455,6 +455,11 @@ async def _create_snapshot(
     if not current.is_dir():
         raise RuntimeError("Aucun dossier current/ a snapshotter. Lance un deploy d'abord.")
     await run_file_operation(repair_persistent_paths, root, current, config.persistent_paths, log_path)
+    if runner_enabled():
+        # Files the app created private to itself (0600) would make the archive fail with Errno 13.
+        for tree in (current, root / "data"):
+            if tree.exists() and not await run_file_operation(share_tree_with_nodock, tree):
+                append_log(log_path, f"Droits de lecture non retablis sur {tree.name}/ (fichiers d'un autre utilisateur ?)\n")
     detected_version = await _detect_runtime_version(root, config.runtime_type)
     freeze = await _freeze_python_requirements(root, config.runtime_type, log_path)
     include_venv = options.include_venv and (root / "venv").is_dir()

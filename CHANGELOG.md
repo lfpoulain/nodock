@@ -4,6 +4,11 @@ Toutes les évolutions notables de NoDock. Les versions suivent [SemVer](https:/
 
 ## [Non publié]
 
+- **Correction, deploy avec apps isolées** : le point de restauration d'avant deploy (et les
+  snapshots manuels) échouait en `Permission denied` dès qu'une app créait des fichiers
+  privés (`0600`) dans `data/` ou `current/` : NoDock, qui n'est que dans le groupe des apps,
+  ne pouvait plus les lire. Avant l'archive, le runner rend ces fichiers lisibles par le
+  groupe (sans suivre les liens). Ce groupe ne contient que l'utilisateur des apps et NoDock.
 - **Sécurité, API admin de Caddy** : en mode publication, l'installateur la déplace de
   `127.0.0.1:2019` vers un socket Unix que seul l'utilisateur `caddy` peut ouvrir. Avant, une
   app (ou tout process local) pouvait réécrire la configuration de Caddy, par exemple retirer
