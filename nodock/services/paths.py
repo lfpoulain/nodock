@@ -109,8 +109,19 @@ def share_with_apps(settings: Settings, path: Path) -> None:
         try:
             if info.st_gid != gid:
                 os.chown(target, -1, gid, follow_symlinks=False)
-            if mode != stat.S_IMODE(info.st_mode):
-                os.chmod(target, mode)
+        except OSError:
+            pass
+        if mode == stat.S_IMODE(info.st_mode):
+            return
+        try:
+            os.chmod(target, mode)
+        except PermissionError:
+            # A sandbox may refuse setgid (systemd RestrictSUIDSGID): the group access still matters,
+            # and atomic_write_text also shares files written in a folder of the apps group.
+            try:
+                os.chmod(target, mode & ~stat.S_ISGID)
+            except OSError:
+                pass
         except OSError:
             pass
 
