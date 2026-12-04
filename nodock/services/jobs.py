@@ -50,20 +50,43 @@ def remove_as_app(path: Path, timeout: float = 300) -> bool:
 
     For a tree the app made read-only to its group. False without the isolation or on failure.
     """
+    return _run_as_app_sync(["rm", "-rf", "--", str(path)], timeout) == 0 and not path.exists()
+
+
+def share_tree_with_nodock(path: Path, timeout: float = 300) -> bool:
+    """Give the apps group read access (and directory traversal) to what the app wrote under `path`.
+
+    An app may create its files 0600 (accounts, tokens): NoDock, which only belongs to the apps
+    group, then cannot back them up. Run as the apps user, so only the app's own files change; the
+    group already holds nobody else than that user and NoDock. Links are not followed. Blocking, for
+    file operations running in a thread. False without the isolation or on failure (a file NoDock
+    owns cannot be changed by the apps user, but NoDock writes its own files group-readable).
+    """
+    args = [
+        "find", "-P", str(path), "!", "-type", "l",
+        "(", "!", "-perm", "-g=r", "-o", "-type", "d", "!", "-perm", "-g=x", ")",
+        "-exec", "chmod", "g+rX", "--", "{}", "+",
+    ]
+    return _run_as_app_sync(args, timeout) == 0
+
+
+def _run_as_app_sync(args: list[str], timeout: float) -> int | None:
+    """Run `args` through nodock-runner and return the exit code; None without the isolation or on failure."""
     if not _runner_socket:
-        return False
+        return None
     import socket
 
-    request = {"args": ["rm", "-rf", "--", str(path)], "cwd": None, "env": {"PATH": "/usr/bin:/bin"}, "mode": "capture"}
+    request = {"args": args, "cwd": "/", "env": {"PATH": "/usr/bin:/bin"}, "mode": "capture"}
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
             client.settimeout(timeout)
             client.connect(_runner_socket)
             client.sendall(json.dumps(request).encode() + b"\n")
             answer = client.makefile("rb").readline()
-        return json.loads(answer).get("exit") == 0 and not path.exists()
+        code = json.loads(answer).get("exit")
+        return code if isinstance(code, int) else None
     except (OSError, ValueError):
-        return False
+        return None
 
 
 class AppBusyError(RuntimeError):
